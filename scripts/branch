@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Start from current main, or refresh, validate and push a Codex-owned branch.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+clean() {
+  [[ -z "$(git status --porcelain)" ]] || fail "Working tree must be clean. Preserve unrelated work."
+  for state in MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD rebase-merge rebase-apply; do
+    [[ ! -e "$(git rev-parse --git-path "$state")" ]] || fail "Finish the in-progress Git operation first."
+  done
+}
+types='feat|fix|docs|test|refactor|chore|ci|build|perf|style|revert'
+name_pattern="^codex/($types)/[a-z0-9]+(-[a-z0-9]+)*$"
+subject_pattern="^($types)(\\([a-z0-9]+(-[a-z0-9]+)*\\))?: [^[:space:]].*[^.[:space:]]$"
+case "$#:${1:-}" in
+  2:start) branch=$2 ;;
+  1:push|1:verify) branch=$(git branch --show-current) ;;
+  *) fail "Usage: scripts/branch start codex/<type>/<short-slug> | push | verify" ;;
+esac
+[[ "$branch" =~ $name_pattern ]] || fail "Expected codex/<type>/<short-kebab-case-name>."
+clean
+if [[ "$1" == start ]]; then
+  git switch main
+  git pull --ff-only origin main
+  [[ "$(git rev-parse HEAD)" == "$(git rev-parse origin/main)" ]] || fail "Local main has unpublished work."
+  existing=$(git ls-remote --heads origin "refs/heads/$branch")
+  [[ -z "$existing" ]] || fail "Remote branch exists. Use a new name or inspect the existing work."
+  git switch -c "$branch"
+  exit
+fi
+
+if [[ "$1" == push ]]; then
+  # Capture the actual remote tip before rebasing. Never discard unseen remote changes.
+  ref="refs/heads/$branch"
+  remote=$(git ls-remote --heads origin "$ref")
+  old=$(printf '%s' "$remote" | cut -f1)
+  if [[ -n "$old" ]]; then
+    git merge-base --is-ancestor "$old" HEAD || fail "Remote work is missing locally. Inspect and integrate it first."
+  fi
+  git pull --rebase origin main
+  git merge-base --is-ancestor origin/main HEAD || fail "Rebase onto origin/main did not finish."
+  range=origin/main..HEAD
+  [[ -n "$(git rev-list -1 "$range")" ]] || fail "Nothing to push."
+  for sha in $(git rev-list "$range"); do
+    message=$(git log -1 --format=%B "$sha")
+    [[ "$message" != *$'\n'* && "$message" =~ $subject_pattern && ${#message} -le 72 ]] ||
+      fail "Invalid one-line commit message on $sha. See CONTRIBUTING.md."
+  done
+  git diff --check origin/main...HEAD
+  codegeist/SOWGuard/orchestration/run status >/dev/null
+  python3 -B codegeist/SOWGuard/orchestration/test_runner.py
+  clean
+  if [[ -n "$old" ]] && ! git merge-base --is-ancestor "$old" HEAD; then
+    git push -u --force-with-lease="$ref:$old" origin "HEAD:$ref"
+  elif [[ -z "$old" ]]; then
+    git push -u --force-with-lease="$ref:" origin "HEAD:$ref"
+  else
+    git push -u origin "HEAD:$ref"
+  fi
+fi
+
+# Confirm both tips against GitHub immediately before opening or merging the PR.
+git fetch origin main "refs/heads/$branch"
+remote=$(git ls-remote --heads origin "refs/heads/$branch" refs/heads/main)
+tip=$(printf '%s\n' "$remote" | awk -v ref="refs/heads/$branch" '$2==ref {print $1}')
+base=$(printf '%s\n' "$remote" | awk '$2=="refs/heads/main" {print $1}')
+[[ "$tip" == "$(git rev-parse HEAD)" ]] || fail "Remote branch differs from HEAD. Inspect before publishing."
+git merge-base --is-ancestor "$base" HEAD || fail "main advanced. Repeat scripts/branch push before opening or merging."
+printf 'Verified %s at %s against main %s\n' "$branch" "$tip" "$base"

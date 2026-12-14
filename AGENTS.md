@@ -2,6 +2,16 @@
 
 Scope these instructions to SOWGuard. Other projects, research and ad hoc questions do not start a build. The user request controls what to run. Editing or verifying this orchestration setup does not authorize implementing or publishing the app.
 
+## Git and pull requests
+
+The parent session owns Git and GitHub. Phase workers must never switch branches, commit, push, open PRs or merge. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for every change.
+
+1. Before editing or launching a writing phase, start a focused branch with `scripts/branch start codex/<type>/<short-kebab-case-name>`. It pulls main before branching. Reuse the current task branch for follow-ups. Preserve unrelated changes.
+2. Stage only intended files. Use a single-line imperative commit, maximum 72 characters, e.g. `fix(approval): reject stale scope decisions`. Never push to main.
+3. Before **every** push, including updates, use `scripts/branch push` to pull and rebase onto current origin/main, run checks and verify the pushed head. Fix conflicts safely. Never use plain force.
+4. For authorized pushes, verify the branch again before creating or updating a PR to main. Use a plain-language action title and fill the [GitHub template](.github/pull_request_template.md) with actual evidence. If main advanced, repeat the pull/rebase and push.
+5. For each ready Codex PR, enable GitHub squash auto-merge with the verified head SHA and a one-line squash subject. Never bypass checks or merge drafts, incomplete work or held PRs. Verify and report merged versus queued. After merge, switch to main and pull fast-forward only.
+
 ## Dispatch protocol
 
 1. For a requested build or continuation, start at the first unchecked phase. Use `codegeist/SOWGuard/orchestration/run status` at the workspace root. For a single phase use `run next` with that same path. For an authorized continuous build use `run all`. Never launch multiple copies. Review the [operator guide](codegeist/SOWGuard/orchestration/README.md) for recovery.
