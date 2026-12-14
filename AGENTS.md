@@ -31,7 +31,7 @@ Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-
 - [x] 03 [Investigate Jira and Confluence access](codegeist/SOWGuard/phases/03-integration.md) · Astra · `sg_03_integration`
 - [x] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
 - [x] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
-- [ ] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
+- [x] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
 - [ ] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
 - [ ] 08 [Wire the optional reviewer assistant](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
 - [ ] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
@@ -70,3 +70,8 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 10:32Z · 05/2fe61b626f · DONE · Review — No live storage proof. Expiry cleanup is lazy. Parent must address orphaned issues, account erasure and backups before real data. Forge lint blocked by missing registration.
 - 2026-12-14 10:32Z · 06/0c005e1120 · START · sg_06_interface · gpt-6.2-sol · medium
 - 2026-12-14 10:33Z · 06/0c005e1120 · HOLD · Codex exited 1 · pending
+- 2026-12-14 10:48Z · 06/c41ca42781 · START · sg_06_interface · gpt-6.2-sol · medium
+- 2026-12-14 10:56Z · 06/c41ca42781 · HOLD · Unfinished sub-phase or review checkbox · Browser access was unavailable. Jira-hosted focus and narrow layout remain unverified. Forge lint requires app registration. No live results recorded.
+- 2026-12-14 10:57Z · 06/59a1f081ce · START · sg_06_interface · gpt-6.2-sol · medium
+- 2026-12-14 10:58Z · 06/59a1f081ce · DONE · Review — Focus stayed on the document body with an immediate mock response. Jira-hosted focus, keyboard and narrow layout remain unverified. Forge lint requires app registration.
+- 2026-12-14 10:58Z · 07/55f750b98f · START · sg_07_core_audit · gpt-6.3-astra · medium

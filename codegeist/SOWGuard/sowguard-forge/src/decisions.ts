@@ -50,7 +50,7 @@ async function evidence({ config, issue, page }: Inputs, review?: Review) {
     issueId: issue.id, issueKey: issue.key, pageId: page.id, version: page.version.number,
     revision: review?.revision ?? 0, checkedAt: new Date().toISOString(), comparison,
     available: [...clauses], ids, reviewer: config.reviewer, approvedRevision: data?.approvedRevision,
-    acceptedAt: data?.acceptedAt, expiresAt: review?.expiresAt, recent: data?.recent ?? [], pendingOutdated,
+    acceptedAt: data?.acceptedAt, approvedVersion: baseline?.version, expiresAt: review?.expiresAt, recent: data?.recent ?? [], pendingOutdated,
   };
 }
 
