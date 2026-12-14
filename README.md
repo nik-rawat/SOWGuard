@@ -4,6 +4,8 @@ SOWGuard is an Atlassian Forge prototype for delivery teams that review fixed-pr
 
 **Status** · The Jira settings page, issue panel and review service are implemented. Local tests use synthetic data. The five-step approval workflow below passed on a connected Jira and Confluence development site on 14 December 2026.
 
+The active [release reconciliation build](codegeist/SOWGuard/RELEASE-RECONCILIATION.md) adds a Rovo agent that maps an amendment to existing Jira delivery and QA work. The verified walkthrough below exercises the original approval flow. Agent execution and Jira repair results are tracked in the [reconciliation acceptance tests](codegeist/SOWGuard/RECONCILIATION-TESTS.md).
+
 ## Setup
 
 ### Prepare a development site
@@ -135,7 +137,7 @@ The panel checks for changes when it opens or when you click **Recheck**. It dis
 - The comparison tracks summary and description. Comments, attachments, estimates, custom fields and off-platform requests are excluded.
 - The reviewer decides what an edit means. Drafts stay private and the app sends no client messages.
 - Use synthetic data only. The review stores approved Jira wording in Forge. Records expire after 30 days from a decision and cleanup occurs on access. Use **Purge review** to remove test records before changing the project mapping.
-- The release candidate focuses on manual review. The optional Rovo assistant and review queue are deferred.
+- The independent release candidate and project-wide review queue are still pending.
 
 ## Project files
 

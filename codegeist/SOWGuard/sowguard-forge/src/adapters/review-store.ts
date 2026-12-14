@@ -49,10 +49,10 @@ async function generationFor(key: string) {
   return value === undefined ? undefined : control.parse(value).generation;
 }
 
-export async function loadReview(config: Config, issueId: string, initialize = false) {
+export async function loadReview(config: Config, issueId: string, mode: 'inspect' | 'initialize' | 'read-only' = 'inspect') {
   const key = issueKey(config, issueId);
   let generation = await generationFor(key);
-  if (!generation && initialize) {
+  if (!generation && mode === 'initialize') {
     const candidate = randomUUID();
     try {
       await kvs.transact().check(config.projectId, mapping(config))
@@ -73,6 +73,7 @@ export async function loadReview(config: Config, issueId: string, initialize = f
       review.data.reviewer !== config.reviewer || review.data.baseline.pageId !== config.pageId ||
       review.data.recent[0]?.revision !== review.revision) fail('conflict');
   if (Date.parse(review.expiresAt) <= Date.now()) {
+    if (mode === 'read-only') return { generation, review: undefined };
     await writeReview(config, issueId, review.generation, review);
     return { generation: undefined, review: undefined };
   }

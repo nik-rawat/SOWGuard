@@ -4,6 +4,10 @@ Role `sg_10_release` · `gpt-6.3-astra` · medium\
 Read [PLAN.md](../PLAN.md) sections 7, 8, 10. Use the [evaluation matrix](../evaluation.csv) and [judge guide](../JUDGE-GUIDE.md) where relevant.\
 Prior handoffs — [09](./09-verification.md)
 
+## Release reconciliation candidate
+
+The development results below refer to 2.4.0 and predate the Rovo build. Verify the new fingerprint before rollout. When the agent is included in the candidate, check the [reconciliation acceptance tests](../RECONCILIATION-TESTS.md) in addition to the manual flow. Confirm caller identity, Rovo availability and required Jira scope consent on a fresh site. Update the judge guide from actual observations before sharing.
+
 ## Parent authorization and preflight
 
 14 December 2026 · Development only. The parent handled deployment and hosted testing. This supersedes the previous local-only preflight. No production, sharing, independent installation or submission authorization. The worker must stay offline, preserve all code and existing work, validate the phase 09 digest and local checks, and incorporate only the parent observations below. Update the five applicable matrix rows with clearly scoped development Actual and evidence references. Keep release verdicts blank pending independent retest. Record what still prevents release and leave the phase blocked. Keep the earlier verification as dated history.

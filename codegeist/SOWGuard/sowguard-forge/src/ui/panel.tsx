@@ -1,6 +1,7 @@
 import ForgeReconciler, {
   Button, Checkbox, Heading, ModalTransition, SectionMessage, Stack, Text, useProductContext,
 } from '@forge/react';
+import { rovo } from '@forge/bridge';
 import { useEffect, useRef, useState } from 'react';
 import type { AccessFailure } from '../contracts';
 import type { Confirmation, Intent } from '../decisions';
@@ -18,6 +19,7 @@ export function ReviewPanel({ issueId }: { issueId: string }) {
   const [failure, setFailure] = useState<AccessFailure>();
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(true);
+  const [assistantStatus, setAssistantStatus] = useState<'opening' | 'unavailable'>();
   const locked = useRef(false);
   const waiting = useRetryWait(failure);
 
@@ -73,6 +75,18 @@ export function ReviewPanel({ issueId }: { issueId: string }) {
       return;
     }
     show(result);
+  }
+
+  async function launchAssistant() {
+    setAssistantStatus('opening');
+    try {
+      await rovo.open({
+        type: 'forge', agentKey: 'sowguard-review-assistant', agentName: 'SOWGuard Review Assistant', prompt: issueId,
+      });
+      setAssistantStatus(undefined);
+    } catch {
+      setAssistantStatus('unavailable');
+    }
   }
 
   const first = inspection?.comparison.status === 'Awaiting first review';
@@ -180,6 +194,12 @@ export function ReviewPanel({ issueId }: { issueId: string }) {
           <SourceLink pageId={inspection.pageId} />
           <Coverage comparison={inspection.comparison} />
           <ReviewedEvidence inspection={inspection} />
+          {!first && (
+            <Button isDisabled={!!dialog || assistantStatus === 'opening'} onClick={launchAssistant}>
+              Open Rovo review
+            </Button>
+          )}
+          {assistantStatus === 'unavailable' && <Text>Rovo is unavailable. You can continue reviewing here.</Text>}
           <Stack space="space.100">
             <Heading as="h3" size="small">{first ? 'Select clauses for first approval' : 'Confirm clause selection for a new revision'}</Heading>
             <Text>Select one to three clauses{missing ? ', including replacements for missing selections' : ''}. {ids.length} selected.</Text>

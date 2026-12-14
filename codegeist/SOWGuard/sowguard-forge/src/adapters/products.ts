@@ -1,4 +1,4 @@
-import { UnsupportedInput } from '../documents';
+import { parseJira, UnsupportedInput } from '../documents';
 import api, { route, type APIResponse } from '@forge/api';
 import { z } from 'zod';
 import type { AccessFailure } from '../contracts';
@@ -70,6 +70,81 @@ export async function getIssue(issueId: string) {
   )));
   if (issue.id !== issueId) fail('denied');
   return issue;
+}
+
+export const linkedIssueLimit = 5;
+export const capacitySeconds = z.int().nonnegative().max(366 * 24 * 60 * 60);
+const releaseFields = z.object({
+  timeestimate: capacitySeconds.nullable().optional(),
+  status: z.object({ statusCategory: z.object({ key: z.enum(['new', 'indeterminate', 'done']) }) }),
+});
+const link = z.object({
+  type: z.object({ inward: z.string(), outward: z.string() }),
+  inwardIssue: z.object({ id }).optional(),
+  outwardIssue: z.object({ id }).optional(),
+}).refine(value => !!value.inwardIssue !== !!value.outwardIssue);
+
+function releaseFacts(fields: z.infer<typeof releaseFields>) {
+  return { done: fields.status.statusCategory.key === 'done', remainingSeconds: fields.timeestimate ?? null };
+}
+
+function linkedText(summary: string | undefined, description: unknown) {
+  try {
+    if (!summary || description === undefined) return { excerpts: [], evidenceOmitted: true };
+    const lines = parseJira({ summary, description });
+    const excerpts = lines.slice(0, 6).filter(line => line.text.length <= 320)
+      .map(({ field, text }) => ({ field, text }));
+    return { excerpts, evidenceOmitted: excerpts.length !== lines.length ||
+      lines.some(line => line.links.length > 0) };
+  } catch (error) {
+    if (!(error instanceof UnsupportedInput)) throw error;
+    return { excerpts: [], evidenceOmitted: true };
+  }
+}
+
+// Inspect one level of links as the caller. Embedded link fields are only locators.
+export async function readLinkedRelease(issueId: string, projectId: string) {
+  const root = z.object({
+    id, fields: releaseFields.extend({ project: z.object({ id }), issuelinks: z.array(z.unknown()) }),
+  }).parse(await json(api.asUser().requestJira(
+    route`/rest/api/3/issue/${issueId}?fields=project,status,timeestimate,issuelinks`
+  )));
+  if (root.id !== issueId || root.fields.project.id !== projectId) fail('denied');
+  const inspected = root.fields.issuelinks.slice(0, linkedIssueLimit);
+  const candidates = new Map<string, boolean>();
+  let partial = inspected.length < root.fields.issuelinks.length;
+  for (const entry of inspected) {
+    const parsed = link.safeParse(entry);
+    if (!parsed.success) {
+      partial = true;
+      continue;
+    }
+    const { inwardIssue, outwardIssue, type } = parsed.data;
+    const linkedId = inwardIssue?.id ?? outwardIssue!.id;
+    if (linkedId === issueId) continue;
+    const blocks = !!inwardIssue && type.inward === 'is blocked by' && type.outward === 'blocks';
+    candidates.set(linkedId, blocks || candidates.get(linkedId) === true);
+  }
+  const results = await Promise.all([...candidates].map(async ([linkedId, blocks]) => {
+    const result = await guarded(async () => {
+      const linked = z.object({ id, key: z.string().regex(/^[A-Z][A-Z0-9_]*-[1-9]\d*$/),
+        fields: releaseFields.extend({ project: z.object({ id }),
+          summary: z.string().optional(), description: z.unknown(),
+        }),
+      }).parse(await json(api.asUser().requestJira(
+        route`/rest/api/3/issue/${linkedId}?fields=project,status,timeestimate,summary,description`
+      )));
+      if (linked.id !== linkedId || linked.fields.project.id !== projectId) fail('denied');
+      return { key: linked.key, blocks, ...releaseFacts(linked.fields),
+        ...linkedText(linked.fields.summary, linked.fields.description) };
+    });
+    return result.status === 'ok' ? result : undefined;
+  }));
+  return {
+    target: releaseFacts(root.fields),
+    linked: results.filter(result => result !== undefined),
+    partial: partial || results.some(result => !result),
+  };
 }
 
 export async function jiraOrigin() {

@@ -29,8 +29,11 @@ function validate<T>(schema: z.ZodType<T>, payload: unknown) {
 }
 
 async function inspect(context: unknown, payload: unknown) {
-  const inputs = await authorizedInputs(context, payload);
-  const { review } = await loadReview(inputs.config, inputs.issue.id);
+  return inspectAuthorized(await authorizedInputs(context, payload));
+}
+
+export async function inspectAuthorized(inputs: Inputs, mode: 'inspect' | 'read-only' = 'inspect') {
+  const { review } = await loadReview(inputs.config, inputs.issue.id, mode);
   return evidence(inputs, review);
 }
 
@@ -93,7 +96,7 @@ export function previewDecision(context: unknown, payload: unknown) {
   return guarded(async () => {
     const input = validate(intent, payload);
     const inputs = await authorizedInputs(context, { issueId: input.issueId });
-    const { review, generation } = await loadReview(inputs.config, input.issueId, true);
+    const { review, generation } = await loadReview(inputs.config, input.issueId, 'initialize');
     if (!generation) fail('conflict');
     const { baseline, digest } = capture(inputs, review, input);
     const inspection = await evidence(inputs, review);

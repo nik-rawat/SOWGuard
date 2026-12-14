@@ -6,15 +6,17 @@ Prior handoffs — [07](./07-core_audit.md) · [08](./08-assistant.md)
 
 ## Parent review notes
 
+Reopened on 15 December for release reconciliation. Prior evidence covers the manual baseline only. Verify the changed build and the permission and plan cases in RELEASE-RECONCILIATION.md independently.
+
 Reopened 14 December 2026 for a changed connection check. Independently reverify candidate f588c2dbc1ad with the updated Forge runtime contexts and same-site validation for current and historical page reads. Recheck offline gating tests, typecheck, build, smoke and schema. Record findings and supersede outdated matrix references only for tests you actually rerun. Retain the earlier timing sample as historical. Record any required code fixes for the parent and hold if necessary. Do not change app files, use credentials or access sites. The parent ran authenticated Forge lint successfully on Node 24 and is handling development-only deployment and hosted testing. Keep live verdicts blank.
 
 ## Sub-phases
 
-- [x] 09.1 Reproduce the full walkthrough with an unrelated synthetic example. Check baseline, pending and source-change precedence.
-- [x] 09.2 Investigate regression, performance and permission failures. Record commands, tested revision and sanitized evidence in evaluation.csv.
-- [x] 09.3 Measure warm and cold latency where possible. Separate measurements from goals. Identify every remaining test that needs an actual site.
+- [ ] 09.1 Reproduce the full walkthrough with an unrelated synthetic example. Check baseline, pending and source-change precedence.
+- [ ] 09.2 Investigate regression, performance and permission failures. Record commands, tested revision and sanitized evidence in evaluation.csv.
+- [ ] 09.3 Measure warm and cold latency where possible. Separate measurements from goals. Identify every remaining test that needs an actual site.
 - [x] 09.4 Assess buyer evidence against manual history lookup and report sample limits. No invented interview results.
-- [x] 09.5 Resolve core defects and rerun affected tests before passing a release candidate to phase 10.
+- [ ] 09.5 Resolve core defects and rerun affected tests before passing a release candidate to phase 10.
 
 ## Exit test
 
@@ -112,4 +114,4 @@ Next: Phase 10 match the full f588c2dbc1ad digest before parent-led development 
 
 Attention: No hosted verdicts. Runtime origins, permissions, storage races, cleanup, keyboard focus, latency, independent install and video remain open. No buyer trials.
 
-State: complete
+State: pending
