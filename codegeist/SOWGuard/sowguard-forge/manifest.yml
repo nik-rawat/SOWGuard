@@ -1,0 +1,38 @@
+modules:
+  jira:projectSettingsPage:
+    - key: sowguard-project-settings
+      resource: settings
+      resolver:
+        function: sowguard-resolver
+      render: native
+      title: SOWGuard
+  jira:issuePanel:
+    - key: sowguard-issue-panel
+      resource: panel
+      resolver:
+        function: sowguard-resolver
+      render: native
+      title: SOWGuard
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: sowguard-resolver
+      handler: index.handler
+resources:
+  - key: settings
+    path: src/ui/settings.tsx
+  - key: panel
+    path: src/ui/panel.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    - read:confluence-content.all
+    - storage:app
+app:
+  # Add the registered app ID before running a deployment.
+  runtime:
+    name: nodejs22.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false

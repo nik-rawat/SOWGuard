@@ -26,8 +26,8 @@ The parent session owns Git and GitHub. Phase workers must never switch branches
 Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-6.2 Sol. Both use medium reasoning. Links contain sub-phases, verification and handoff notes.
 
 <!-- phase-index -->
-- [ ] 01 [Plan and inspect the workspace](codegeist/SOWGuard/phases/01-discovery.md) · Astra · `sg_01_discovery`
-- [ ] 02 [Scaffold Forge and the test harness](codegeist/SOWGuard/phases/02-scaffold.md) · Sol · `sg_02_scaffold`
+- [x] 01 [Plan and inspect the workspace](codegeist/SOWGuard/phases/01-discovery.md) · Astra · `sg_01_discovery`
+- [x] 02 [Scaffold Forge and the test harness](codegeist/SOWGuard/phases/02-scaffold.md) · Sol · `sg_02_scaffold`
 - [ ] 03 [Investigate Jira and Confluence access](codegeist/SOWGuard/phases/03-integration.md) · Astra · `sg_03_integration`
 - [ ] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
 - [ ] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
@@ -56,3 +56,10 @@ Review the worker attention notes below at every phase boundary. A checked phase
 ## Attempt log and attention notes
 
 The runner appends short UTC records here. The linked phase files hold detailed evidence. A START without a corresponding exit requires recovery review.
+- 2026-12-14 10:10Z · 01/aaf4a8eff1 · START · sg_01_discovery · gpt-6.3-astra · medium
+- 2026-12-14 10:12Z · 01/aaf4a8eff1 · HOLD · Unfinished sub-phase or review checkbox · pending
+- 2026-12-14 10:12Z · 01/d050c7dbf0 · START · sg_01_discovery · gpt-6.3-astra · medium
+- 2026-12-14 10:13Z · 01/d050c7dbf0 · DONE · Review — Parent verify rules, eligibility and deadline, arrange authorized tenants and CLI access. Phase 10 verify installation on a second site. Live permissions and conditional writes remain unproven.
+- 2026-12-14 10:13Z · 02/aa2d7ae48d · START · sg_02_scaffold · gpt-6.2-sol · medium
+- 2026-12-14 10:18Z · 02/aa2d7ae48d · DONE · Review — Forge CLI lint stopped during local settings initialization. Manifest requires registration. Parent and phase 10 add the registered app ID, rerun lint and verify deployment.
+- 2026-12-14 10:18Z · 03/823a1844a1 · START · sg_03_integration · gpt-6.3-astra · medium
