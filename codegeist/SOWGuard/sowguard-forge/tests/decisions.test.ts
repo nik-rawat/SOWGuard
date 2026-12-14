@@ -22,6 +22,7 @@ vi.mock('@forge/react', () => ({
 }));
 vi.mock('@forge/api', async original => ({
   ...await original<typeof import('@forge/api')>(),
+  getAppContext: vi.fn(() => ({})),
   default: { asUser: () => ({ requestJira: jira, requestConfluence: wiki }) },
 }));
 
@@ -102,6 +103,28 @@ beforeEach(async () => {
   expect(await call('saveConfig', mapping)).toMatchObject({ status: 'ok' });
 });
 afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+
+it.each([
+  ['https://demo.atlassian.net/wiki', false],
+  ['https://other.atlassian.net/wiki', true],
+  [undefined, true],
+] as const)('SG19 checks the historical page origin (%s) with one Jira lookup', async (base, unavailable) => {
+  await approve();
+  const runtime = vi.mocked((await import('@forge/api')).getAppContext);
+  const contexts = [{ toString: () => 'ari:cloud:confluence::site/product-id' }];
+  runtime.mockReturnValueOnce({ installation: { contexts } } as unknown as ReturnType<typeof runtime>);
+  jira.mockClear().mockResolvedValueOnce(Response.json(current))
+    .mockResolvedValueOnce(Response.json({ permissions: { EDIT_ISSUES: { havePermission: true } } }))
+    .mockResolvedValueOnce(Response.json({ baseUrl: 'https://demo.atlassian.net' }));
+  wiki.mockResolvedValueOnce(Response.json({ ...revisedPage, _links: { base: 'https://demo.atlassian.net/wiki' } }))
+    .mockResolvedValueOnce(Response.json({ ...originalPage, status: 'historical', _links: { base } }));
+  const result = await inspect();
+  expect(result).toMatchObject({ status: 'ok', comparison: {
+    status: 'Review required', flags: { priorUnavailable: unavailable },
+  } });
+  expect(JSON.stringify(result).includes('an external CRM is excluded')).toBe(!unavailable);
+  expect(jira.mock.calls.filter(([path]) => path.value.endsWith('/serverInfo'))).toHaveLength(1);
+});
 
 it('SG07 SG20–22 keeps pending through reversion and supersedes only on acceptance', async () => {
   await approve();

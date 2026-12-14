@@ -6,7 +6,7 @@ Prior handoffs — [07](./07-core_audit.md) · [08](./08-assistant.md)
 
 ## Parent review notes
 
-Inspect for leftover scaffolding now that the real panels exist. If getScaffoldStatus and scaffold-status.tsx are still present but unused, remove those surfaces and replace their smoke checks with meaningful malformed-input and read-only contract checks on the real resolver. Preserve the npm smoke command. Verify the latest native UI bundles and offline manifest schema. No authenticated site is currently available. Keep real acceptance evidence separate from local results.
+Reopened 14 December 2026 for a changed connection check. Independently reverify candidate f588c2dbc1ad with the updated Forge runtime contexts and same-site validation for current and historical page reads. Recheck offline gating tests, typecheck, build, smoke and schema. Record findings and supersede outdated matrix references only for tests you actually rerun. Retain the earlier timing sample as historical. Record any required code fixes for the parent and hold if necessary. Do not change app files, use credentials or access sites. The parent ran authenticated Forge lint successfully on Node 24 and is handling development-only deployment and hosted testing. Keep live verdicts blank.
 
 ## Sub-phases
 
@@ -25,6 +25,21 @@ All offline P0 checks pass with evidence. Give phase 10 an explicit list of outs
 - [x] Performance sample size, false review prompts, snapshot exposure, unsupported data and no hidden test failures.
 
 ## Offline results
+
+### 14 December 2026 · Current development candidate
+
+Phase 10 should use `sowguard-forge/` 0.1.0 with SHA-256
+`f588c2dbc1ad755723ccb88a1dd4e07a0c83e466a03d6ae698481c66540db7cb`.
+The fingerprint command below matched before and after the rerun. This identifies working inputs, including uncommitted changes. Recheck before deploying and repeat verification if inputs change.
+
+On Node 24.24.0 with npm offline, ran the fingerprint, typecheck, build, smoke and manifest validation commands below plus `npm test -- --reporter=verbose --silent=false` and the fresh-process loop. Typecheck and build passed. Smoke selected 7/7 and filtered 16. The full suite passed 72/72 across three files with no skips. Manifest validation returned success with zero errors. Authenticated lint is parent-reported only. No app edits or fixes needed for this offline gate.
+
+- SG02–06 in `sowguard-forge/tests/access.test.ts` verified runtime context precedence over incomplete resolver metadata. Empty runtime contexts blocked preview. With a product-specific identifier, same-origin preview succeeded, a foreign origin blocked save and absent base blocked preview. No mapping was written.
+- SG19 in `sowguard-forge/tests/decisions.test.ts` verified one Jira origin lookup per inspection. Only matching historical origins exposed prior text. Foreign and absent bases set prior unavailable and suppressed old quotes. Exact same-site context IDs use the direct path without the fallback origin lookup.
+- SG07–33 and SG36 reran the regression cases described below, including the unrelated reporting walkthrough. Snapshot retention, extra review prompts and synthetic buyer evidence limitations still apply. Updated only the 34 offline matrix references for SG02–33 and SG35–36.
+- SG35 small and large first calls took 0.317 and 0.882 ms. Warm p95 was 0.377 and 3.685 ms over 50 calls each, zero errors in 102 simulated calls. Fresh module startup plus comparison took 46.21, 32.25, 31.09 ms small and 32.50, 32.37, 33.66 ms large. All six returned unchanged. Hosted latency remains unknown.
+
+### Historical candidate and reproducible commands
 
 2026-12-14 · Candidate `sowguard-forge/` 0.1.0, SHA-256
 `f8bf2b4ef33f535f2f6c6bb143c757fa63cbae58d8632924172b78666aa449eb`.
@@ -48,7 +63,7 @@ Node 24.24.0, Forge CLI libraries 16.1.0. Typecheck and build passed. Removed un
 - SG20–27 and SG31–33. Private pending, revert, explicit acceptance, exception reasons, simultaneous approvals, stale previews, lost response, conflicting replay, purge races, expiry and remap checks passed against in-memory transaction emulation. Real storage isolation remains open.
 - SG36. New Warehouse operations page and W-7 selection went from awaiting review to accepted revision 1. Weekly to daily produced exact removed and added lines. A pending request retained revision 1. A matching amendment still required review with pending, Jira, clause and version flags together, old and new quotes and outdated pending status. Explicit acceptance alone yielded clean revision 2.
 
-### Timing and buyer evidence
+### Historical timing and buyer evidence
 
 SG35 local unchanged inspections with simulated product and storage calls. One first post-approval call per size took 1.44 and 1.71 ms. Following 50 sequential calls per size gave nearest-rank warm p95 of 1.24 ms small and 2.45 ms large, zero errors across 102 calls. Large uses 11,950 description characters and 30 clauses including 27 of 990 characters. No network, rendering or changed-line stress in this sample.
 
@@ -77,7 +92,9 @@ One synthetic reporting walkthrough. Manual reconstruction requires locating the
 
 ## Live checks for phase 10
 
-No authenticated site used. Matrix P0 Actual and Pass or fail remain blank for hosted observations. Record Pass or Fail with evidence for each observed row, preserving offline references and existing P1 exclusions. Parent must confirm app ownership, authorized sites and release permissions first. Verify the fingerprint above, run Forge lint on supported Node, check scopes and entity provisioning, and record the deployed version and link.
+No authenticated site used. Matrix P0 Actual and Pass or fail remain blank for hosted observations. Record Pass or Fail with evidence for each observed row, preserving offline references and existing P1 exclusions. Parent must confirm app ownership, authorized sites and release permissions first. Verify the current f588c2dbc1ad fingerprint, check scopes, consent and entity provisioning, and record the parent’s development deployment version. Distribution and public playback checks await separate authorization.
+
+- SG02–03 and SG19. Confirm actual runtime context IDs, Jira server origin and Confluence base on current and historical reads. Exercise page ID and URL setup, publish a revision and verify old quotes. Where safely reproducible, confirm foreign or missing fallback origins block current evidence and suppress prior quotes.
 
 - SG01, SG37. Independent admin installs via distribution link on second site without developer credentials. Time guide through first comparison against ten minutes. Parent verifies signed-out public playback under five minutes and parity when video exists.
 - SG02–06. Jira alone, same-site connection, three IDs and actual reviewer, non-admin denial, foreign URL and project rejection, ambiguous and duplicate paragraphs.
@@ -89,10 +106,10 @@ No authenticated site used. Matrix P0 Actual and Pass or fail remain blank for h
 
 ## Handoff
 
-Evidence: evaluation.csv and sowguard-forge/tests/decisions.test.ts cover offline results for f8bf2b4ef33f. All 67 tests, typecheck, build, native bundles and offline schema passed.
+Evidence: evaluation.csv and phases/09-verification.md#offline-results record f588c2dbc1ad. Typecheck, build, 7 smoke tests, all 72 suite tests and manifest validation passed.
 
-Next: Phase 10 verify the full digest above and app identity with parent, lint and test the authorized candidate on two sites. Record SG01–37 live outcomes in evaluation.csv.
+Next: Phase 10 match the full f588c2dbc1ad digest before parent-led development deployment. Run the listed live checks and record observed SG01–37 results in evaluation.csv.
 
-Attention: Local timings exclude Forge and network. Hosted access, storage races, cleanup, keyboard focus, latency, independent installation and video remain open. No buyer trials.
+Attention: No hosted verdicts. Runtime origins, permissions, storage races, cleanup, keyboard focus, latency, independent install and video remain open. No buyer trials.
 
 State: complete
