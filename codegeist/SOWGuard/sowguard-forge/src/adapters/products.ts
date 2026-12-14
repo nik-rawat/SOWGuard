@@ -1,3 +1,4 @@
+import { UnsupportedInput } from '../documents';
 import api, { route, type APIResponse } from '@forge/api';
 import { z } from 'zod';
 import type { AccessFailure } from '../contracts';
@@ -26,6 +27,7 @@ export async function guarded<T>(read: () => Promise<T>) {
   try {
     return { status: 'ok' as const, ...await read() };
   } catch (error) {
+    if (error instanceof UnsupportedInput) return { status: 'unavailable' as const, message: error.message };
     if (error instanceof AccessError) return error.failure;
     return { status: 'unavailable' as const, message: messages.unavailable };
   }

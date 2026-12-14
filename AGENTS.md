@@ -29,7 +29,7 @@ Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-
 - [x] 01 [Plan and inspect the workspace](codegeist/SOWGuard/phases/01-discovery.md) · Astra · `sg_01_discovery`
 - [x] 02 [Scaffold Forge and the test harness](codegeist/SOWGuard/phases/02-scaffold.md) · Sol · `sg_02_scaffold`
 - [x] 03 [Investigate Jira and Confluence access](codegeist/SOWGuard/phases/03-integration.md) · Astra · `sg_03_integration`
-- [ ] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
+- [x] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
 - [ ] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
 - [ ] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
 - [ ] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
@@ -65,3 +65,5 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 10:18Z · 03/823a1844a1 · START · sg_03_integration · gpt-6.3-astra · medium
 - 2026-12-14 10:23Z · 03/823a1844a1 · DONE · Review — No live site or registered ID. Phase 10 record live results in evaluation.csv. Phase 05 prove conditional creation and purge races before relying on remap protection.
 - 2026-12-14 10:23Z · 04/91fddfe79f · START · sg_04_comparison · gpt-6.3-astra · medium
+- 2026-12-14 10:28Z · 04/91fddfe79f · DONE · Review — Phase 10 register and rerun Forge lint, verify live ADF, storage and history, then record site results in evaluation.csv. No live verification here.
+- 2026-12-14 10:28Z · 05/2fe61b626f · START · sg_05_decisions · gpt-6.3-astra · medium

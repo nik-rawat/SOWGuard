@@ -1,4 +1,4 @@
-import { parseDocument, DomUtils } from 'htmlparser2';
+import { parseClauses, parseJira, setupIds } from './documents';
 import { z } from 'zod';
 import { configFor, saveMapping } from './adapters/config';
 import { fail, getIssue, guarded, id, permission, readPage, resolvePageId } from './adapters/products';
@@ -39,10 +39,7 @@ export function previewSource(context: unknown, payload: unknown) {
     if (!input.success) fail('invalid-input');
     const { projectId, page } = await setup(context, input.data.page);
     const config = await configFor(projectId);
-    // Setup hint only. Approval requires the comparison engine's full validation.
-    const doc = parseDocument(page.body.storage.value, { xmlMode: true });
-    const clauseIds = DomUtils.getElementsByTagName('p', doc.children)
-      .flatMap(p => /^\s*([A-Z][A-Z0-9]*-[0-9]+)\s*\|/.exec(DomUtils.textContent(p))?.[1] ?? []);
+    const clauseIds = setupIds(page.body.storage.value);
     return { pageId: page.id, title: page.title, version: page.version.number,
       clauseIds, revision: config?.revision ?? 0 };
   });
@@ -54,6 +51,7 @@ export function saveConfig(context: unknown, payload: unknown) {
     if (!input.success) fail('invalid-input');
     const { projectId, accountId, page } = await setup(context, input.data.page);
     if (page.version.number !== input.data.version) fail('conflict');
+    setupIds(page.body.storage.value);
     return saveMapping(projectId, page.id, accountId, input.data.revision);
   });
 }
@@ -78,6 +76,8 @@ export async function authorizedInputs(context: unknown, payload: unknown) {
 export function inspectIssue(context: unknown, payload: unknown) {
   return guarded(async () => {
     const { issue, page } = await authorizedInputs(context, payload);
+    parseJira(issue.fields);
+    parseClauses(page.body.storage.value);
     return { issueId: issue.id, version: page.version.number };
   });
 }

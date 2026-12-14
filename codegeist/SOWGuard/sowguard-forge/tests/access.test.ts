@@ -144,3 +144,12 @@ describe('review boundary', () => {
     expect(await guarded(() => readPage('20001', 1))).toMatchObject({ status: 'unavailable' });
   });
 });
+
+it('SG06 rejects duplicate clauses on both preview and save', async () => {
+  const bad = structuredClone(originalPage);
+  bad.body.storage.value += '<p>E-02 | Duplicate</p>';
+  wiki.mockImplementation(() => ok(bad));
+  for (const result of [await invoke('previewSource', { page: save.page }), await invoke('saveConfig', save)])
+    expect(result).toMatchObject({ status: 'unavailable', message: expect.stringContaining('duplicate Confluence clause ID E-02') });
+  expect(set).not.toHaveBeenCalled();
+});
