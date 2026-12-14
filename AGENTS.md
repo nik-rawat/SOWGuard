@@ -28,7 +28,7 @@ Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-
 <!-- phase-index -->
 - [x] 01 [Plan and inspect the workspace](codegeist/SOWGuard/phases/01-discovery.md) · Astra · `sg_01_discovery`
 - [x] 02 [Scaffold Forge and the test harness](codegeist/SOWGuard/phases/02-scaffold.md) · Sol · `sg_02_scaffold`
-- [ ] 03 [Investigate Jira and Confluence access](codegeist/SOWGuard/phases/03-integration.md) · Astra · `sg_03_integration`
+- [x] 03 [Investigate Jira and Confluence access](codegeist/SOWGuard/phases/03-integration.md) · Astra · `sg_03_integration`
 - [ ] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
 - [ ] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
 - [ ] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
@@ -63,3 +63,5 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 10:13Z · 02/aa2d7ae48d · START · sg_02_scaffold · gpt-6.2-sol · medium
 - 2026-12-14 10:18Z · 02/aa2d7ae48d · DONE · Review — Forge CLI lint stopped during local settings initialization. Manifest requires registration. Parent and phase 10 add the registered app ID, rerun lint and verify deployment.
 - 2026-12-14 10:18Z · 03/823a1844a1 · START · sg_03_integration · gpt-6.3-astra · medium
+- 2026-12-14 10:23Z · 03/823a1844a1 · DONE · Review — No live site or registered ID. Phase 10 record live results in evaluation.csv. Phase 05 prove conditional creation and purge races before relying on remap protection.
+- 2026-12-14 10:23Z · 04/91fddfe79f · START · sg_04_comparison · gpt-6.3-astra · medium

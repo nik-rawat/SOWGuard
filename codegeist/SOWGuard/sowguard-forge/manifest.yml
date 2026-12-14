@@ -25,7 +25,7 @@ resources:
 permissions:
   scopes:
     - read:jira-work
-    - read:confluence-content.all
+    - read:page:confluence
     - storage:app
 app:
   # Add the registered app ID before running a deployment.
@@ -36,3 +36,14 @@ app:
       required: true
     confluence:
       required: false
+  storage:
+    entities:
+      - name: project-config
+        attributes:
+          schemaVersion: { type: integer }
+          projectId: { type: string }
+          generation: { type: string }
+          revision: { type: integer }
+          pageId: { type: string }
+          reviewer: { type: string }
+          activeReviews: { type: integer }
