@@ -21,7 +21,11 @@ assert args[args.index("--model")+1]==model
 prompt=sys.stdin.read()
 assert "sg_"+n+"_" in prompt
 with open("spawns","a") as out: print(n,os.getpid(),file=out)
-if os.environ.get("ERROR")==n: sys.exit(24)
+if os.environ.get("ERROR")==n:
+    print("ERROR: phase process failed", file=sys.stderr)
+    print("tokens used", file=sys.stderr)
+    print("21,836", file=sys.stderr)
+    sys.exit(24)
 p=Path("codegeist/SOWGuard")
 sheet=next((p/"phases").glob(n+"-*.md"))
 if os.environ.get("HALT")==n:
@@ -70,6 +74,9 @@ class Dispatcher(unittest.TestCase):
         self.assertEqual(result.returncode==0,success,result.stderr+result.stdout)
         if env.get("HALT"):
             self.assertIn("Phase handoff unavailable", result.stderr)
+        if env.get("ERROR"):
+            self.assertIn("ERROR: phase process failed", result.stderr)
+            self.assertNotIn("21,836", result.stderr)
         return result.stdout
 
     def test_preview(self):

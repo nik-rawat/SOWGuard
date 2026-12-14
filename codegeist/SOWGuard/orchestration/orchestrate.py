@@ -110,9 +110,13 @@ Exit after this phase. Your final answer should contain a brief, sanitized statu
         proc=subprocess.run(command(agent),cwd=ROOT,input=prompt,text=True,env=env,
                             stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         if proc.returncode:
-            tail=proc.stderr.strip().splitlines()
-            if tail:
-                print("CLI diagnostic (not saved):",tail[-1][:240],file=sys.stderr)
+            # Codex may end stderr with token usage rather than the failure.
+            tail=proc.stderr.strip().splitlines()[-20:]
+            errors=[line for line in tail if line.lower().startswith(("error", "failed", "fatal"))]
+            if errors:
+                print("CLI diagnostic (not saved):",errors[-1][:400],file=sys.stderr)
+            if proc.stdout.strip():
+                print("Worker summary (not saved):",proc.stdout.strip()[:600],file=sys.stderr)
             raise ValueError(f"Codex exited {proc.returncode}")
         body=sheet.read_text()
         try:
