@@ -47,3 +47,21 @@ app:
           pageId: { type: string }
           reviewer: { type: string }
           activeReviews: { type: integer }
+      - name: review-control
+        attributes:
+          generation: { type: string }
+      - name: issue-review
+        attributes:
+          projectId: { type: string }
+          issueId: { type: string }
+          configGeneration: { type: string }
+          generation: { type: string }
+          revision: { type: integer }
+          expiresAt: { type: string }
+          data: { type: any }
+        indexes:
+          - name: by-project
+            partition:
+              - projectId
+            range:
+              - expiresAt

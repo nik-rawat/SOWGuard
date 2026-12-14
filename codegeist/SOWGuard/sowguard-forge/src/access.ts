@@ -1,4 +1,4 @@
-import { parseClauses, parseJira, setupIds } from './documents';
+import { setupIds } from './documents';
 import { z } from 'zod';
 import { configFor, saveMapping } from './adapters/config';
 import { fail, getIssue, guarded, id, permission, readPage, resolvePageId } from './adapters/products';
@@ -9,7 +9,7 @@ const saveInput = pageInput.extend({
 });
 const issueInput = z.strictObject({ issueId: id });
 
-function caller(context: unknown) {
+function caller(context: unknown, requireConnection = true) {
   const parsed = z.object({
     accountId: z.string().trim().min(1),
     cloudId: z.string().min(1),
@@ -20,7 +20,7 @@ function caller(context: unknown) {
   if (!parsed.success) fail('denied');
   const { accountId, extension, installation, cloudId, installContext } = parsed.data;
   if (installContext !== `ari:cloud:jira::site/${cloudId}`) fail('denied');
-  if (!installation?.contexts.some(c => String(c) === `ari:cloud:confluence::site/${cloudId}`)) {
+  if (requireConnection && !installation?.contexts.some(c => String(c) === `ari:cloud:confluence::site/${cloudId}`)) {
     fail('connection-required');
   }
   return { accountId, projectId: extension.project.id, issueId: extension.issue?.id };
@@ -73,11 +73,14 @@ export async function authorizedInputs(context: unknown, payload: unknown) {
   return { config, issue, page };
 }
 
-export function inspectIssue(context: unknown, payload: unknown) {
-  return guarded(async () => {
-    const { issue, page } = await authorizedInputs(context, payload);
-    parseJira(issue.fields);
-    parseClauses(page.body.storage.value);
-    return { issueId: issue.id, version: page.version.number };
-  });
+// Erasure never requires Confluence access or returns stored evidence.
+export async function authorizePurge(context: unknown, issueId: string) {
+  const user = caller(context, false);
+  if (user.issueId !== issueId) fail('denied');
+  const issue = await getIssue(issueId);
+  if (issue.fields.project.id !== user.projectId) fail('denied');
+  const config = await configFor(user.projectId);
+  if (!config) fail('missing');
+  await permission(user.projectId, config.reviewer === user.accountId ? issueId : undefined);
+  return { config, actor: user.accountId };
 }

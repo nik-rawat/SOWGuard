@@ -13,7 +13,7 @@ vi.mock('@forge/api', async importOriginal => ({
 }));
 vi.mock('@forge/kvs', async importOriginal => ({
   ...await importOriginal<typeof import('@forge/kvs')>(),
-  kvs: { entity: () => ({ get }), transact: () => ({ set }) },
+  kvs: { entity: (name: string) => ({ get: name === 'project-config' ? get : async () => undefined }), transact: () => ({ set }) },
 }));
 
 const context = { cloudId: 'site', extension: { project: { id: '10000' }, issue: { id: '10001' } } };
@@ -111,7 +111,7 @@ describe('review boundary', () => {
     vi.clearAllMocks();
   });
   it.each([401, 403, 404])('SG28 suppresses protected data after access loss (%i)', async status => {
-    expect(await inspect()).toEqual({ status: 'ok', issueId: '10001', version: 1 });
+    expect(await inspect()).toMatchObject({ status: 'ok', issueId: '10001', version: 1 });
     wiki.mockReturnValueOnce(new Response('private', { status }));
     expect(await inspect()).toEqual({ status: 'denied', message: 'Unable to verify. Check your access and app consent.' });
     expect(set).not.toHaveBeenCalled();

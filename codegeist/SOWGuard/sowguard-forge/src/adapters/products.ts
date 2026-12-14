@@ -5,13 +5,13 @@ import type { AccessFailure } from '../contracts';
 
 export const id = z.string().regex(/^[1-9]\d{0,19}$/);
 const messages = {
-  'invalid-input': 'Check the project and use a same-site page URL or numeric ID.',
+  'invalid-input': 'Check the requested fields and try again.',
   'connection-required': 'Connect Confluence to SOWGuard on this Jira site.',
   missing: 'Configure SOWGuard in Jira project settings.',
   denied: 'Unable to verify. Check your access and app consent.',
   throttled: 'Unable to verify. Wait before retrying.',
   unavailable: 'Unable to verify. Retry the check.',
-  conflict: 'Reload settings and preview the page again.',
+  conflict: 'Reload and preview the latest inputs again.',
   'purge-required': 'Purge existing reviews before changing the mapping.',
 };
 
