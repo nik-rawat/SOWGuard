@@ -1,6 +1,6 @@
 # Try SOWGuard on a fresh Jira issue
 
-**Release draft** — Replace the installation placeholder and verify the exact UI labels on the production build before sharing. Remove these draft instructions and any unavailable optional features.
+**Release draft** — Replace the installation placeholder and verify the exact UI labels on the production build before sharing. Remove these draft instructions before sharing.
 
 **Goal** — Approve a manual CSV export, add a synchronization requirement without changing the estimate, and see the exact words that need another decision. Use synthetic data in a sandbox. Target setup and first result within ten minutes.
 
@@ -8,7 +8,7 @@
 
 1. As a site admin, open **[insert tested Forge installation URL]**. Install SOWGuard in Jira and connect Confluence on the same cloud site. Review and accept the permissions.
 2. Use a sandbox Jira project where you can administer the project, create and edit issues, and a Confluence space where you can publish and read pages. For the short demo use the same account as project admin and reviewer.
-3. Rovo is optional for the assistant step. The review itself uses Jira and Confluence. No external service credentials or customer contracts are needed.
+3. Use synthetic scope text for the Jira and Confluence review.
 
 ## 2. Publish the example scope
 
@@ -45,8 +45,6 @@ Edit the same task. Append this line to the description and save.
 Open SOWGuard and select **Recheck**. The new line should appear as an addition beside the previous wording and E-02. The panel should require review. An unchanged estimate does not suppress this finding.
 
 Choose **Prepare change request**. Inspect the private draft and confirm the pending decision. No client email, Jira comment or invoice should be created. Refresh. Revision 1 remains the accepted baseline. The change is still pending.
-
-**Optional agent test** — In Rovo select SOWGuard Review Assistant. Replace DEL-18 with the actual task key and ask “What changed on DEL-18 since approval? Cite the reviewed clause and draft one question for the client.” Check the cited text against E-02. The agent never approves or sends a reply.
 
 ## 5. Revise the reference and resolve the decision
 

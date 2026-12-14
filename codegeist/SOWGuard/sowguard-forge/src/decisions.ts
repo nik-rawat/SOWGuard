@@ -38,8 +38,12 @@ async function evidence({ config, issue, page }: Inputs, review?: Review) {
   const data = review?.data;
   const baseline = data?.baseline;
   const latest = data?.recent[0];
-  const history = baseline && baseline.version !== page.version.number
-    ? await readPage(page.id, baseline.version).catch(() => undefined) : undefined;
+  let history: Inputs['page'] | undefined;
+  if (baseline && baseline.version !== page.version.number) {
+    const prior = await guarded(async () => ({ page: await readPage(page.id, baseline.version) }));
+    if (prior.status === 'ok') history = prior.page;
+    else if (prior.status === 'throttled') fail(prior.status, prior.retryAfterSeconds);
+  }
   const comparison = compare(issue, page, baseline, latest?.pending, history);
   const clauses = parseClauses(page.body.storage.value);
   const ids = baseline?.selected.map(c => c.id) ?? [];
@@ -66,6 +70,11 @@ function capture(inputs: Inputs, review: Review | undefined, input: Intent) {
   if (pending && JSON.stringify(ids) !== JSON.stringify(review?.data.baseline.selected.map(c => c.id)))
     fail('invalid-input');
   if (review && inputs.page.version.number < review.data.baseline.version) fail('conflict');
+  const selected = review?.data.baseline.selected;
+  if (selected && ids.length < selected.length) {
+    const available = parseClauses(inputs.page.body.storage.value);
+    if (selected.some(clause => !available.has(clause.id))) fail('invalid-input');
+  }
   const baseline = snapshot(inputs.issue, inputs.page, ids);
   return { pending, baseline, digest: inputDigest(baseline) };
 }

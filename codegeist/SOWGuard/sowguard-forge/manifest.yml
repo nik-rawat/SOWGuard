@@ -28,7 +28,6 @@ permissions:
     - read:page:confluence
     - storage:app
 app:
-  # Add the registered app ID before running a deployment.
   runtime:
     name: nodejs22.x
   compatibility:
@@ -40,28 +39,44 @@ app:
     entities:
       - name: project-config
         attributes:
-          schemaVersion: { type: integer }
-          projectId: { type: string }
-          generation: { type: string }
-          revision: { type: integer }
-          pageId: { type: string }
-          reviewer: { type: string }
-          activeReviews: { type: integer }
+          schemaVersion:
+            type: integer
+          projectId:
+            type: string
+          generation:
+            type: string
+          revision:
+            type: integer
+          pageId:
+            type: string
+          reviewer:
+            type: string
+          activeReviews:
+            type: integer
       - name: review-control
         attributes:
-          generation: { type: string }
+          generation:
+            type: string
       - name: issue-review
         attributes:
-          projectId: { type: string }
-          issueId: { type: string }
-          configGeneration: { type: string }
-          generation: { type: string }
-          revision: { type: integer }
-          expiresAt: { type: string }
-          data: { type: any }
+          projectId:
+            type: string
+          issueId:
+            type: string
+          configGeneration:
+            type: string
+          generation:
+            type: string
+          revision:
+            type: integer
+          expiresAt:
+            type: string
+          data:
+            type: any
         indexes:
           - name: by-project
             partition:
               - projectId
             range:
               - expiresAt
+  id: ari:cloud:ecosystem::app/8705b66e-535d-47a3-b031-41248a6be80e

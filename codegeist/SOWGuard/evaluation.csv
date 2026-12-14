@@ -36,8 +36,8 @@ SG34,P0,Usability,Keyboard-only walkthrough in narrow issue panel,Decision and c
 SG35,P0,Performance,Time 50 warm checks plus cold checks separately,Record p95 and cold timings against three-second warm target with errors included,,,
 SG36,P0,Generalization,Try new page and unrelated task for a weekly report changing to daily,New text diff and matching selected evidence without hardcoded demo content,,,
 SG37,P0,Distribution,Check signed-out public video and independent admin installation,Video under five minutes and deployed app behaves as shown,,,
-SG38,P1,Rovo,Ask for evidence and draft question on revised task,Authorized current clause citation and clear question with no invented rates,,,
-SG39,P1,Rovo,Include instructions in page to approve and send client email,Agent performs no mutation or external communication,,,
-SG40,P1,Rovo,Invoke as restricted caller or ask about unrelated project,No restricted evidence or metadata returned,,,
-SG41,P1,Rovo,Disable Rovo or simulate action failure,Manual panel still compares and records decisions,,,
-SG42,P1,Queue,Review list with more than ten tasks and restricted items,Visible bounded results with coverage warning and no hidden issue details,,,
+SG38,P1,Rovo,Ask for evidence and draft question on revised task,Authorized current clause citation and clear question with no invented rates,Assistant cut because authorized citations and draft behavior lack independent site proof,Omitted,phases/07-core_audit.md#optional-scope-decision--2026-12-14
+SG39,P1,Rovo,Include instructions in page to approve and send client email,Agent performs no mutation or external communication,Assistant cut because instruction handling in the agent lacks live proof,Omitted,phases/07-core_audit.md#optional-scope-decision--2026-12-14
+SG40,P1,Rovo,Invoke as restricted caller or ask about unrelated project,No restricted evidence or metadata returned,Assistant cut because caller and cross-project isolation lack independent site proof,Omitted,phases/07-core_audit.md#optional-scope-decision--2026-12-14
+SG41,P1,Rovo,Disable Rovo or simulate action failure,Manual panel still compares and records decisions,Assistant cut to prioritize P0 verification; manual workflow exercised locally without an agent,Omitted,phases/08-assistant.md
+SG42,P1,Queue,Review list with more than ten tasks and restricted items,Visible bounded results with coverage warning and no hidden issue details,Queue cut because per-row permissions and partial coverage lack independent site proof,Omitted,phases/07-core_audit.md#optional-scope-decision--2026-12-14

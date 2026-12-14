@@ -32,8 +32,8 @@ Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-
 - [x] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
 - [x] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
 - [x] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
-- [ ] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
-- [ ] 08 [Wire the optional reviewer assistant](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
+- [x] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
+- [x] 08 [Wire the optional reviewer assistant](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
 - [ ] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
 - [ ] 10 [Verify installation and release candidate](codegeist/SOWGuard/phases/10-release.md) · Astra · `sg_10_release`
 - [ ] 11 [Prepare judge instructions and demo materials](codegeist/SOWGuard/phases/11-documentation.md) · Sol · `sg_11_documentation`
@@ -75,3 +75,7 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 10:57Z · 06/59a1f081ce · START · sg_06_interface · gpt-6.2-sol · medium
 - 2026-12-14 10:58Z · 06/59a1f081ce · DONE · Review — Focus stayed on the document body with an immediate mock response. Jira-hosted focus, keyboard and narrow layout remain unverified. Forge lint requires app registration.
 - 2026-12-14 10:58Z · 07/55f750b98f · START · sg_07_core_audit · gpt-6.3-astra · medium
+- 2026-12-14 11:00Z · 07/55f750b98f · DONE · Review — Forge lint blocked by credential storage. Use Node 22 or 24. Live permissions, storage races, cleanup, hosted focus, performance and independent installation remain unverified.
+- 2026-12-14 11:00Z · 08/ccc20b0369 · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-14 11:02Z · 08/ccc20b0369 · DONE · Review — Phase 08 used synthetic fixtures only. Rovo and queue are excluded. Hosted permissions, storage, usability, performance and installation still require phase 10 evidence.
+- 2026-12-14 11:02Z · 09/07ac080deb · START · sg_09_verification · gpt-6.3-astra · medium
