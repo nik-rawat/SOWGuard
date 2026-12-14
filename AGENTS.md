@@ -34,7 +34,7 @@ Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-
 - [x] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
 - [x] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
 - [x] 08 [Wire the optional reviewer assistant](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
-- [ ] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
+- [x] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
 - [ ] 10 [Verify installation and release candidate](codegeist/SOWGuard/phases/10-release.md) · Astra · `sg_10_release`
 - [ ] 11 [Prepare judge instructions and demo materials](codegeist/SOWGuard/phases/11-documentation.md) · Sol · `sg_11_documentation`
 - [ ] 12 [Audit the release and consolidate last-minute risks](codegeist/SOWGuard/phases/12-final_review.md) · Astra · `sg_12_final_review`
@@ -79,3 +79,6 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 11:00Z · 08/ccc20b0369 · START · sg_08_assistant · gpt-6.2-sol · medium
 - 2026-12-14 11:02Z · 08/ccc20b0369 · DONE · Review — Phase 08 used synthetic fixtures only. Rovo and queue are excluded. Hosted permissions, storage, usability, performance and installation still require phase 10 evidence.
 - 2026-12-14 11:02Z · 09/07ac080deb · START · sg_09_verification · gpt-6.3-astra · medium
+- 2026-12-14 11:05Z · 09/07ac080deb · DONE · Review — Local timings exclude Forge and network. Hosted access, storage races, cleanup, keyboard focus, latency, independent installation and video remain open. No buyer trials.
+- 2026-12-14 11:05Z · 10/5399ae1466 · START · sg_10_release · gpt-6.3-astra · medium
+- 2026-12-14 11:06Z · 10/5399ae1466 · HOLD · Unfinished sub-phase or review checkbox · No verified installation, consent, live storage evidence, frozen release or tested judge link. Parent owns production and sharing authorization, rollback and link continuity.
