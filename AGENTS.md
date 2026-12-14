@@ -26,15 +26,15 @@ The parent session owns Git and GitHub. Phase workers must never switch branches
 Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-6.2 Sol. Both use medium reasoning. Links contain sub-phases, verification and handoff notes.
 
 <!-- phase-index -->
-- [ ] 01 [Plan and inspect the workspace](codegeist/SOWGuard/phases/01-discovery.md) · Astra · `sg_01_discovery`
-- [ ] 02 [Scaffold Forge and the test harness](codegeist/SOWGuard/phases/02-scaffold.md) · Sol · `sg_02_scaffold`
-- [ ] 03 [Investigate Jira and Confluence access](codegeist/SOWGuard/phases/03-integration.md) · Astra · `sg_03_integration`
-- [ ] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
-- [ ] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
-- [ ] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
-- [ ] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
-- [ ] 08 [Wire the optional reviewer assistant](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
-- [ ] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
+- [x] 01 [Plan and inspect the workspace](codegeist/SOWGuard/phases/01-discovery.md) · Astra · `sg_01_discovery`
+- [x] 02 [Scaffold Forge and the test harness](codegeist/SOWGuard/phases/02-scaffold.md) · Sol · `sg_02_scaffold`
+- [x] 03 [Investigate Jira and Confluence access](codegeist/SOWGuard/phases/03-integration.md) · Astra · `sg_03_integration`
+- [x] 04 [Build the comparison engine](codegeist/SOWGuard/phases/04-comparison.md) · Astra · `sg_04_comparison`
+- [x] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
+- [x] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
+- [x] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
+- [x] 08 [Wire the optional reviewer assistant](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
+- [x] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
 - [ ] 10 [Verify installation and release candidate](codegeist/SOWGuard/phases/10-release.md) · Astra · `sg_10_release`
 - [ ] 11 [Prepare judge instructions and demo materials](codegeist/SOWGuard/phases/11-documentation.md) · Sol · `sg_11_documentation`
 - [ ] 12 [Audit the release and consolidate last-minute risks](codegeist/SOWGuard/phases/12-final_review.md) · Astra · `sg_12_final_review`
@@ -56,3 +56,29 @@ Review the worker attention notes below at every phase boundary. A checked phase
 ## Attempt log and attention notes
 
 The runner appends short UTC records here. The linked phase files hold detailed evidence. A START without a corresponding exit requires recovery review.
+- 2026-12-14 10:10Z · 01/aaf4a8eff1 · START · sg_01_discovery · gpt-6.3-astra · medium
+- 2026-12-14 10:12Z · 01/aaf4a8eff1 · HOLD · Unfinished sub-phase or review checkbox · pending
+- 2026-12-14 10:12Z · 01/d050c7dbf0 · START · sg_01_discovery · gpt-6.3-astra · medium
+- 2026-12-14 10:13Z · 01/d050c7dbf0 · DONE · Review — Parent verify rules, eligibility and deadline, arrange authorized tenants and CLI access. Phase 10 verify installation on a second site. Live permissions and conditional writes remain unproven.
+- 2026-12-14 10:13Z · 02/aa2d7ae48d · START · sg_02_scaffold · gpt-6.2-sol · medium
+- 2026-12-14 10:18Z · 02/aa2d7ae48d · DONE · Review — Forge CLI lint stopped during local settings initialization. Manifest requires registration. Parent and phase 10 add the registered app ID, rerun lint and verify deployment.
+- 2026-12-14 10:18Z · 03/823a1844a1 · START · sg_03_integration · gpt-6.3-astra · medium
+- 2026-12-14 10:23Z · 03/823a1844a1 · DONE · Review — No live site or registered ID. Phase 10 record live results in evaluation.csv. Phase 05 prove conditional creation and purge races before relying on remap protection.
+- 2026-12-14 10:23Z · 04/91fddfe79f · START · sg_04_comparison · gpt-6.3-astra · medium
+- 2026-12-14 10:28Z · 04/91fddfe79f · DONE · Review — Phase 10 register and rerun Forge lint, verify live ADF, storage and history, then record site results in evaluation.csv. No live verification here.
+- 2026-12-14 10:28Z · 05/2fe61b626f · START · sg_05_decisions · gpt-6.3-astra · medium
+- 2026-12-14 10:32Z · 05/2fe61b626f · DONE · Review — No live storage proof. Expiry cleanup is lazy. Parent must address orphaned issues, account erasure and backups before real data. Forge lint blocked by missing registration.
+- 2026-12-14 10:32Z · 06/0c005e1120 · START · sg_06_interface · gpt-6.2-sol · medium
+- 2026-12-14 10:33Z · 06/0c005e1120 · HOLD · Codex exited 1 · pending
+- 2026-12-14 10:48Z · 06/c41ca42781 · START · sg_06_interface · gpt-6.2-sol · medium
+- 2026-12-14 10:56Z · 06/c41ca42781 · HOLD · Unfinished sub-phase or review checkbox · Browser access was unavailable. Jira-hosted focus and narrow layout remain unverified. Forge lint requires app registration. No live results recorded.
+- 2026-12-14 10:57Z · 06/59a1f081ce · START · sg_06_interface · gpt-6.2-sol · medium
+- 2026-12-14 10:58Z · 06/59a1f081ce · DONE · Review — Focus stayed on the document body with an immediate mock response. Jira-hosted focus, keyboard and narrow layout remain unverified. Forge lint requires app registration.
+- 2026-12-14 10:58Z · 07/55f750b98f · START · sg_07_core_audit · gpt-6.3-astra · medium
+- 2026-12-14 11:00Z · 07/55f750b98f · DONE · Review — Forge lint blocked by credential storage. Use Node 22 or 24. Live permissions, storage races, cleanup, hosted focus, performance and independent installation remain unverified.
+- 2026-12-14 11:00Z · 08/ccc20b0369 · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-14 11:02Z · 08/ccc20b0369 · DONE · Review — Phase 08 used synthetic fixtures only. Rovo and queue are excluded. Hosted permissions, storage, usability, performance and installation still require phase 10 evidence.
+- 2026-12-14 11:02Z · 09/07ac080deb · START · sg_09_verification · gpt-6.3-astra · medium
+- 2026-12-14 11:05Z · 09/07ac080deb · DONE · Review — Local timings exclude Forge and network. Hosted access, storage races, cleanup, keyboard focus, latency, independent installation and video remain open. No buyer trials.
+- 2026-12-14 11:05Z · 10/5399ae1466 · START · sg_10_release · gpt-6.3-astra · medium
+- 2026-12-14 11:06Z · 10/5399ae1466 · HOLD · Unfinished sub-phase or review checkbox · No verified installation, consent, live storage evidence, frozen release or tested judge link. Parent owns production and sharing authorization, rollback and link continuity.

@@ -1,0 +1,82 @@
+modules:
+  jira:projectSettingsPage:
+    - key: sowguard-project-settings
+      resource: settings
+      resolver:
+        function: sowguard-resolver
+      render: native
+      title: SOWGuard
+  jira:issuePanel:
+    - key: sowguard-issue-panel
+      resource: panel
+      resolver:
+        function: sowguard-resolver
+      render: native
+      title: SOWGuard
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  function:
+    - key: sowguard-resolver
+      handler: index.handler
+resources:
+  - key: settings
+    path: src/ui/settings.tsx
+  - key: panel
+    path: src/ui/panel.tsx
+permissions:
+  scopes:
+    - read:jira-work
+    - read:page:confluence
+    - storage:app
+app:
+  runtime:
+    name: nodejs22.x
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  storage:
+    entities:
+      - name: project-config
+        attributes:
+          schemaVersion:
+            type: integer
+          projectId:
+            type: string
+          generation:
+            type: string
+          revision:
+            type: integer
+          pageId:
+            type: string
+          reviewer:
+            type: string
+          activeReviews:
+            type: integer
+      - name: review-control
+        attributes:
+          generation:
+            type: string
+      - name: issue-review
+        attributes:
+          projectId:
+            type: string
+          issueId:
+            type: string
+          configGeneration:
+            type: string
+          generation:
+            type: string
+          revision:
+            type: integer
+          expiresAt:
+            type: string
+          data:
+            type: any
+        indexes:
+          - name: by-project
+            partition:
+              - projectId
+            range:
+              - expiresAt
+  id: ari:cloud:ecosystem::app/8705b66e-535d-47a3-b031-41248a6be80e

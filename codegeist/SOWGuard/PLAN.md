@@ -6,7 +6,7 @@
 
 [Run the judge scenario](JUDGE-GUIDE.md) · [Track release tests](evaluation.csv) · [Agent checklist](../../AGENTS.md) · [Project overview](../../README.md)
 
-**Build decision.** Assume one developer with about 45 focused hours. Use Jira Cloud, Confluence Cloud on the same site, Forge, strict TypeScript and UI Kit. Aim for Best Agents if a read-only Rovo workflow succeeds on an independent site. Reserve the last two days for verification and submission. This is a specification. No deployment, customer validation, savings or Marketplace approval is claimed.
+**Build decision.** Assume one developer with about 45 focused hours. Use Jira Cloud, Confluence Cloud on the same site, Forge, strict TypeScript and UI Kit. Reserve the last two days for verification and submission. This is a specification. No deployment, customer validation, savings or Marketplace approval is claimed.
 
 ## 1. Who uses it and when
 
@@ -37,11 +37,13 @@ A fixed-price implementation agency runs one client engagement per Jira project.
 | P0 | Record re-review, clarification, exception or private change request | Open questions never advance the approved baseline. Every accepted revision records who and when. |
 | P0 | Restrict historical data, validate stale submissions, provide purge | Denied users receive no private evidence. Two conflicting submissions cannot both win. |
 | P0 | Fresh installation, judge fixture, evaluation matrix, public demo | A second administrator reproduces the main path without the developer's credentials. |
-| P1 | Rovo evidence and clarification assistant | Cites current authorized evidence, identifies uncertainty and drafts one question. No write action. |
-| P1 | Review list for upcoming work | Reviewer opens a project list of up to ten previously reviewed issues and runs a live recheck. Show incomplete coverage. |
+| P1 · Omitted | Rovo evidence and clarification assistant | Independent site verification deferred. |
+| P1 · Omitted | Review list for upcoming work | Per-row visibility and coverage verification deferred. |
 | Later | Background updates, custom fields, SOW amendments across pages, supporting files, team reviewers, financial integrations | Require actual buyer examples, access model and maintenance budget first. |
 
-If time runs short, drop the project list and agent before cutting permission checks, visible evidence or setup testing. Do not add a generic AI scope classifier, external model service, MCP or Teamwork Graph traversal to this build. A known page and issue already supply the needed relationship.
+The [phase 07 decision](phases/07-core_audit.md#optional-scope-decision--2026-12-14) reserves verification time for the P0 Jira panel and Confluence workflow.
+
+Do not add a generic AI scope classifier, external model service, MCP or Teamwork Graph traversal to this build. A known page and issue already supply the needed relationship.
 
 ## 3. Product experience
 
@@ -109,8 +111,6 @@ Draft text is ephemeral. Persist only the pending decision type and the digest o
 | jira:issuePanel | Native review view and dialogs | Works on a new Jira issue with a real edit |
 | function and resources | Typed UI resolver entry point and UI Kit bundles | A failing API call returns a structured result without raw error messages |
 | storage.entities | Configuration and issue reviews, indexed by project for cleanup | Conditional writes, bounded record size and purge verified |
-| [rovo:agent](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent/) and [rovo:action](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/) | Optional read-only review tool | Same visibility as panel, no agent mutation |
-| jira:projectPage | Optional reviewer list | No issue key, title or count leaks through inaccessible rows |
 
 ### Suggested implementation layout
 
@@ -120,7 +120,7 @@ sowguard-forge/
   package.json
   tsconfig.json
   src/
-    index.ts                  resolver and optional action exports
+    index.ts                  resolver export
     contracts.ts              validated inputs and discriminated result unions
     adapters/
       jira.ts                 issue, project and user permission reads
@@ -137,8 +137,6 @@ sowguard-forge/
       panel.tsx
       evidence.tsx
       decision-dialog.tsx
-    rovo/
-      evidence.ts             optional read-only action
   tests/
     fixtures/                 synthetic ADF, page storage and versions
     unit/
@@ -155,7 +153,6 @@ sowguard-forge/
 | previewDecision | Selected IDs, choice, reason code and expected revision | Rebuild evidence on server. Validate choice and generate a short-lived digest binding caller, issue, source, selections and decision. |
 | commitDecision | Preview digest, selected IDs, choice, reason, expected revision, request ID | Re-authorize, rebuild digest, compare, commit conditionally, then inspect again. Reject concurrent changes. |
 | purgeReview | Issue ID, expected revision and explicit confirmation | Require authorized reviewer or verified project admin. Delete private record without returning it. Invalidate old previews. |
-| getScopeEvidence | Issue key from Rovo | Reuse inspectIssue with the invoking user's permissions. Return only permitted excerpt, version, change summary and links. |
 
 Use [Jira issue reads](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/) with selected fields and [permission checks](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-permissions/) for project administration and issue editing. Use [Confluence v2 page reads](https://developer.atlassian.com/cloud/confluence/rest/v2/api-group-page/) with storage body format and requested version where supported. Test whether the older body can actually be returned to the current user. Never treat current wording as an old quotation.
 
@@ -202,7 +199,9 @@ For the prototype use synthetic records only. Design for a 30-day review expiry 
 | Response lost after write | Check request ID and latest revision before any retry. |
 | Rovo disabled or model fails | Preserve exact comparison and manual private actions. |
 
-## 6. Optional Rovo agent
+## 6. Deferred Rovo agent design
+
+Excluded from this release. The following criteria apply to a future implementation.
 
 **Name** — SOWGuard Review Assistant. **Tool** — one GET action, `getScopeEvidence(issueKey)`. Limit to the designated reviewer. Do not assume agent chat returns a verdict to the panel. A [Rovo bridge action](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/rovo/) can open a conversation. Pass the issue key only. Treat all document text as untrusted evidence. Require the user to review any proposed wording.
 
@@ -225,7 +224,7 @@ Test a malicious instruction embedded in the page, an unavailable prior version,
 | Dec 15 | 5 | Implement settings, issue and page adapters, clause selection, version probe and storage concurrency experiment. | One fixture page parses and a duplicate ID fails. Two first approvals cannot overwrite each other. |
 | Dec 16 | 6 | Implement canonicalization, visible diff, coverage flags and first approval. | Changing the description without changing the estimate displays the added words. The accepted baseline survives a reload. |
 | Dec 17 | 7 | Complete pending decisions, exception, new approval, revalidation, purge and denial handling. | Rehearse the entire walkthrough in two browser tabs. No duplicate write or false green state. |
-| Dec 18 | 5 | Run edge cases and an observed user trial. Spend up to three hours on Rovo only if the core passes. | Record failures and time to correct decision. Keep or cut the bonus based on a live test. |
+| Dec 18 | 5 | Run edge cases and an observed user trial. | Record failures and time to correct decision. |
 | Dec 19 | 5 | Freeze features. Deploy the unlicensed production build, rehearse a fresh installation, check keyboard and narrow panel. | Independent tester follows the guide, including recheck and cleanup. Save tested build ID and link. |
 | Dec 20 | 7 | Record real product footage, captions, screenshots and the written entry. Re-run the highest-risk cases. | Public working video, completed draft, evidence and no unresolved release blockers. |
 | Dec 21 | 5 | Validate links signed out and as an authorized new admin. Submit, save confirmation and preserve the release. | Entry shows submitted by 18:00 IST. Judge environment remains usable. |
@@ -254,12 +253,12 @@ Use [evaluation.csv](evaluation.csv) to record actual outcomes. Run all P0 rows 
 | 0:00–0:15 | Show an eight-hour ticket and the added sync requirement. | “The estimate stayed at eight hours. The client request changed.” |
 | 0:15–0:45 | Open D-04 and E-02 in Confluence. Show the original Jira wording and approve it. | “The delivery lead recorded the exact request and the source version they reviewed.” |
 | 0:45–1:20 | Edit the same issue live. Keep the estimate unchanged. Recheck. | “The issue now promises hourly Salesforce synchronization. Here are the new words and the original exclusion.” |
-| 1:20–1:55 | Prepare a private change request. If available, ask Rovo for a clarification. | “The lead can ask what should be estimated. The client receives nothing automatically.” |
+| 1:20–1:55 | Open the private change request preview and record the pending decision. | “The lead can ask what should be estimated. The client receives nothing automatically.” |
 | 1:55–2:25 | Publish a revised E-02. Recheck before accepting a new revision. | “An edited page requires another look. The lead decides whether it represents an approved amendment.” |
 | 2:25–2:50 | Show new revision, old decision metadata and a fresh unrelated edit or stale-tab rejection. | “This decision covers the reviewed inputs. Another edit reopens the question.” |
 | 2:50–3:20 | Show scope limitations, measured trial if available and the short Forge data flow. | “We only check the selected fields and source. Comments and off-platform agreements require human review.” |
 
-Use synthetic content. Record actual working UI with readable zoom and English captions. If no estimate field is available, say the issue stayed the same and omit the hours claim. If Rovo is cut, show the human draft preview. Avoid unsupported credentials, private URLs, unlicensed media and simulated integrations.
+Use synthetic content. Record actual working UI with readable zoom and English captions. If no estimate field is available, omit the hours claim. Avoid unsupported credentials, private URLs, unlicensed media and simulated integrations.
 
 ### Evidence for each judging criterion
 
@@ -278,8 +277,6 @@ Use synthetic content. Record actual working UI with readable zoom and English c
 **Short pitch** — SOWGuard helps delivery leads spot changes to an approved Jira request before engineering starts. Compare the current wording with the original decision, check the relevant Confluence clause and record the next step privately.
 
 **Technical explanation** — A Forge UI Kit panel reads authorized Jira and Confluence data. Versioned records retain the approved Jira wording and selected source references. A deterministic comparison highlights changes. The reviewer decides whether to clarify, request a change or accept the revision.
-
-**Optional agent explanation** — The SOWGuard Review Assistant retrieves authorized evidence and drafts a clarification. It cannot approve work or contact the client. Include the live demonstrated prompt and relevant setup instructions.
 
 ## 10. Release and Marketplace decisions
 

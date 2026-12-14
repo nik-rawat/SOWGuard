@@ -15,7 +15,7 @@ codegeist/SOWGuard/orchestration/run all
 
 - **status** validates role routing and lists progress. **dry-run** previews commands. Neither opens a worker.
 - **next** opens one fresh worker at the first unchecked phase. **all** runs the same process serially until a failure, blocker or the last phase. These modes use the signed-in Codex account and consume model usage.
-- The wrapper selects Python 3.11 or newer with the standard TOML reader. The local runner uses macOS/Linux process locking. It requires a signed-in Codex CLI with access to both requested models. No Git initialization, global model changes, trust changes or permission bypass flags are needed. The CLI uses its own existing authentication, network and sandbox policy. A standalone CLI worker may lack tools available in a parent chat.
+- The wrapper selects Python 3.11 or newer with the standard TOML reader. The local runner uses macOS/Linux process locking. It requires a signed-in Codex CLI with access to both requested models. No Git initialization, global model changes, trust changes or permission bypass flags are needed. Workers use the CLI workspace-write sandbox and its configured authentication and network policy. A missing handoff prints a short worker diagnostic to the terminal. A standalone CLI worker may lack tools available in a parent chat.
 - Run from a terminal or a Codex session that can start child CLI processes. For a long-running phase keep the process alive until exit. To inspect progress read the current phase sheet. Do not start another copy. The runner locks simultaneous local dispatches.
 
 ## Lifecycle and context

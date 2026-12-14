@@ -1,8 +1,31 @@
 # SOWGuard
 
-SOWGuard is a planned Atlassian Forge app for delivery teams that review fixed-price work in Jira. It records the wording a reviewer approved and the Confluence scope clauses they checked. When a ticket changes, the reviewer can compare revisions and decide whether to accept the change or ask for clarification.
+SOWGuard is an Atlassian Forge prototype for delivery teams that review fixed-price work in Jira. It records the wording a reviewer approved and the Confluence scope clauses they checked. When a ticket changes, the reviewer can compare revisions and decide whether to accept the change or ask for clarification.
 
-**Status** · Codegeist 2026 planning and Codex workflow setup. The Forge application has yet to be built.
+**Status** · The Jira settings page, issue panel and review service are implemented. Local tests use synthetic data. Verification on connected Jira and Confluence sites is pending.
+
+## Check the app locally
+
+Use Node.js 24 and npm from the repository root.
+
+```sh
+cd codegeist/SOWGuard/sowguard-forge
+npm ci
+npm run typecheck
+npm run build
+npm test
+```
+
+For a focused resolver check use `npm run test:smoke`. Run `forge lint` with an authenticated Forge CLI and access to the registered app. The app uses native UI Kit surfaces hosted in Jira. The TypeScript build alone does not start a web server.
+
+## Try the workflow
+
+On an authorized sandbox with both products connected, follow the [synthetic walkthrough](codegeist/SOWGuard/JUDGE-GUIDE.md). A project administrator designates themselves as reviewer and selects a Confluence page. In an editable Jira issue, the reviewer chooses clauses and confirms a baseline. Modify the issue description and use **Recheck** to review the additions and removals.
+
+- The comparison tracks summary and description. Comments, attachments, estimates, custom fields and off-platform requests are excluded.
+- The reviewer decides what an edit means. Drafts stay private and the app sends no client messages.
+- Use synthetic data only. The review stores approved Jira wording in Forge. Records expire after 30 days from a decision and cleanup occurs on access. Use **Purge review** to remove test records before changing the project mapping.
+- The release candidate focuses on manual review. The optional Rovo assistant and review queue are deferred.
 
 ## Project files
 

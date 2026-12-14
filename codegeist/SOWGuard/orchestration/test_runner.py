@@ -13,6 +13,7 @@ from pathlib import Path
 import csv, os, sys
 n=os.environ["SOWGUARD_PHASE_WORKER"]
 args=sys.argv[1:]
+assert args[args.index("--sandbox")+1]=="workspace-write"
 assert args[0]=="exec" and "--ephemeral" in args and "resume" not in args
 assert 'model_reasoning_effort="medium"' in args and 'agents.enabled=false' in args
 model="gpt-6.3-astra" if int(n) in [1,3,4,5,7,9,10,12] else "gpt-6.2-sol"
@@ -20,10 +21,16 @@ assert args[args.index("--model")+1]==model
 prompt=sys.stdin.read()
 assert "sg_"+n+"_" in prompt
 with open("spawns","a") as out: print(n,os.getpid(),file=out)
-if os.environ.get("ERROR")==n: sys.exit(24)
+if os.environ.get("ERROR")==n:
+    print("ERROR: phase process failed", file=sys.stderr)
+    print("tokens used", file=sys.stderr)
+    print("21,836", file=sys.stderr)
+    sys.exit(24)
 p=Path("codegeist/SOWGuard")
 sheet=next((p/"phases").glob(n+"-*.md"))
-if os.environ.get("HALT")==n: sys.exit(0)
+if os.environ.get("HALT")==n:
+    print("Phase handoff unavailable")
+    sys.exit(0)
 s=sheet.read_text().replace("[ ]","[x]").replace("Evidence: pending","Evidence: simulated test")
 s=s.replace("Next: pending","Next: proceed").replace("Attention: pending","Attention: simulated note")
 sheet.write_text(s.replace("State: pending","State: complete"))
@@ -65,6 +72,11 @@ class Dispatcher(unittest.TestCase):
         env={**os.environ,**env,"PATH":str(self.root)+":"+os.environ["PATH"]}
         result=subprocess.run([str(self.root/BASE/"orchestration/run"),mode],text=True,capture_output=True,env=env)
         self.assertEqual(result.returncode==0,success,result.stderr+result.stdout)
+        if env.get("HALT"):
+            self.assertIn("Phase handoff unavailable", result.stderr)
+        if env.get("ERROR"):
+            self.assertIn("ERROR: phase process failed", result.stderr)
+            self.assertNotIn("21,836", result.stderr)
         return result.stdout
 
     def test_preview(self):
