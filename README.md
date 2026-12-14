@@ -6,6 +6,7 @@ SOWGuard is a planned Atlassian Forge app for delivery teams that review fixed-p
 
 ## Project files
 
+- [Branch, commit and pull request workflow](CONTRIBUTING.md)
 - [Implementation and release plan](codegeist/SOWGuard/PLAN.md)
 - [Judge walkthrough and synthetic example](codegeist/SOWGuard/JUDGE-GUIDE.md)
 - [Acceptance test matrix](codegeist/SOWGuard/evaluation.csv)
