@@ -34,13 +34,13 @@ async function inspect(context: unknown, payload: unknown) {
   return evidence(inputs, review);
 }
 
-async function evidence({ config, issue, page }: Inputs, review?: Review) {
+async function evidence({ config, issue, page, expectedOrigin }: Inputs, review?: Review) {
   const data = review?.data;
   const baseline = data?.baseline;
   const latest = data?.recent[0];
   let history: Inputs['page'] | undefined;
   if (baseline && baseline.version !== page.version.number) {
-    const prior = await guarded(async () => ({ page: await readPage(page.id, baseline.version) }));
+    const prior = await guarded(async () => ({ page: await readPage(page.id, expectedOrigin, baseline.version) }));
     if (prior.status === 'ok') history = prior.page;
     else if (prior.status === 'throttled') fail(prior.status, prior.retryAfterSeconds);
   }

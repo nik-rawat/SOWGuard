@@ -1,7 +1,8 @@
+import { getAppContext } from '@forge/api';
 import { setupIds } from './documents';
 import { z } from 'zod';
 import { configFor, saveMapping } from './adapters/config';
-import { fail, getIssue, guarded, id, permission, readPage, resolvePageId } from './adapters/products';
+import { fail, getIssue, guarded, id, jiraOrigin, permission, readPage, resolvePageId } from './adapters/products';
 
 const pageInput = z.strictObject({ page: z.string().trim().min(1).max(2048) });
 const saveInput = pageInput.extend({
@@ -20,16 +21,27 @@ function caller(context: unknown, requireConnection = true) {
   if (!parsed.success) fail('denied');
   const { accountId, extension, installation, cloudId, installContext } = parsed.data;
   if (installContext !== `ari:cloud:jira::site/${cloudId}`) fail('denied');
-  if (requireConnection && !installation?.contexts.some(c => String(c) === `ari:cloud:confluence::site/${cloudId}`)) {
-    fail('connection-required');
+  let verifyOrigin = false;
+  if (requireConnection) {
+    // Prefer Forge's runtime ContextAri objects over serialized resolver metadata.
+    const runtime = getAppContext().installation?.contexts;
+    const contexts = runtime ?? installation?.contexts;
+    const expected = `ari:cloud:confluence::site/${cloudId}`;
+    if (!contexts?.some(c => String(c) === expected)) {
+      // A Confluence installation may use a product-specific identifier.
+      // Verify the origin returned by the scoped API before using any page.
+      if (!runtime?.some(c => String(c).startsWith('ari:cloud:confluence:'))) fail('connection-required');
+      verifyOrigin = true;
+    }
   }
-  return { accountId, projectId: extension.project.id, issueId: extension.issue?.id };
+  return { verifyOrigin, accountId, projectId: extension.project.id, issueId: extension.issue?.id };
 }
 
 async function setup(context: unknown, input: string) {
   const user = caller(context);
   await permission(user.projectId);
-  const page = await readPage(await resolvePageId(input));
+  const expectedOrigin = user.verifyOrigin ? await jiraOrigin() : undefined;
+  const page = await readPage(await resolvePageId(input, expectedOrigin), expectedOrigin);
   return { ...user, page };
 }
 
@@ -69,8 +81,9 @@ export async function authorizedInputs(context: unknown, payload: unknown) {
   const config = await configFor(projectId);
   if (!config) fail('missing');
   if (config.reviewer !== user.accountId) fail('denied');
-  const page = await readPage(config.pageId);
-  return { config, issue, page };
+  const expectedOrigin = user.verifyOrigin ? await jiraOrigin() : undefined;
+  const page = await readPage(config.pageId, expectedOrigin);
+  return { config, issue, page, expectedOrigin };
 }
 
 // Erasure never requires Confluence access or returns stored evidence.

@@ -72,28 +72,41 @@ export async function getIssue(issueId: string) {
   return issue;
 }
 
-export async function resolvePageId(input: string) {
+export async function jiraOrigin() {
+  const info = z.object({ baseUrl: z.url() }).parse(
+    await json(api.asUser().requestJira(route`/rest/api/3/serverInfo`))
+  );
+  const url = new URL(info.baseUrl);
+  if (url.protocol !== 'https:') fail('connection-required');
+  return url.origin;
+}
+
+export async function resolvePageId(input: string, expectedOrigin?: string) {
   if (id.safeParse(input).success) return input;
   if (!URL.canParse(input)) fail('invalid-input');
   const url = new URL(input);
   const pageId = /^\/wiki\/spaces\/[^/]+\/pages\/([1-9]\d{0,19})(?:\/[^/]*)?$/.exec(url.pathname)?.[1];
   if (!pageId || url.protocol !== 'https:' || url.username || url.password) fail('invalid-input');
-  const info = z.object({ baseUrl: z.url() }).parse(
-    await json(api.asUser().requestJira(route`/rest/api/3/serverInfo`))
-  );
-  if (url.origin !== new URL(info.baseUrl).origin) fail('invalid-input');
+  if (url.origin !== (expectedOrigin ?? await jiraOrigin())) fail('invalid-input');
   return pageId;
 }
 
-export async function readPage(pageId: string, version?: number) {
+export async function readPage(pageId: string, expectedOrigin: string | undefined, version?: number) {
   const path = version === undefined
     ? route`/wiki/api/v2/pages/${pageId}?body-format=storage`
     : route`/wiki/api/v2/pages/${pageId}?body-format=storage&version=${version}`;
+  const response = await json(api.asUser().requestConfluence(path));
+  if (expectedOrigin !== undefined) {
+    const links = z.object({ _links: z.object({ base: z.url() }) }).safeParse(response);
+    if (!links.success) fail('connection-required');
+    const wiki = new URL(links.data._links.base);
+    if (wiki.protocol !== 'https:' || wiki.origin !== expectedOrigin) fail('connection-required');
+  }
   const page = z.object({
     id, title: z.string().min(1), status: z.enum(['current', 'historical']),
     version: z.object({ number: z.int().positive() }),
     body: z.object({ storage: z.object({ representation: z.literal('storage'), value: z.string() }) }),
-  }).parse(await json(api.asUser().requestConfluence(path)));
+  }).parse(response);
   if (page.id !== pageId || (version === undefined
     ? page.status !== 'current' : page.version.number !== version)) fail('unavailable');
   return page;

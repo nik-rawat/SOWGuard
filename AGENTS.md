@@ -82,3 +82,7 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 11:05Z · 09/07ac080deb · DONE · Review — Local timings exclude Forge and network. Hosted access, storage races, cleanup, keyboard focus, latency, independent installation and video remain open. No buyer trials.
 - 2026-12-14 11:05Z · 10/5399ae1466 · START · sg_10_release · gpt-6.3-astra · medium
 - 2026-12-14 11:06Z · 10/5399ae1466 · HOLD · Unfinished sub-phase or review checkbox · No verified installation, consent, live storage evidence, frozen release or tested judge link. Parent owns production and sharing authorization, rollback and link continuity.
+- 2026-12-14 12:18Z · 09/79b1c3df7b · START · sg_09_verification · gpt-6.3-astra · medium
+- 2026-12-14 12:19Z · 09/79b1c3df7b · DONE · Review — No hosted verdicts. Runtime origins, permissions, storage races, cleanup, keyboard focus, latency, independent install and video remain open. No buyer trials.
+- 2026-12-14 12:24Z · 10/bc05a70aa8 · START · sg_10_release · gpt-6.3-astra · medium
+- 2026-12-14 12:25Z · 10/bc05a70aa8 · HOLD · Codex exited 1 · One development site and one reviewer only. No independent verdicts, verified production consent, frozen build or tested judge link. Storage races, retry, purge and access checks remain open.

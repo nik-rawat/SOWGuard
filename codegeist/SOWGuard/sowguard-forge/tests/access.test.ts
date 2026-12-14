@@ -9,6 +9,7 @@ const { jira, wiki, get, set, execute } = vi.hoisted(() => ({
 }));
 vi.mock('@forge/api', async importOriginal => ({
   ...await importOriginal<typeof import('@forge/api')>(),
+  getAppContext: vi.fn(() => ({})),
   default: { asUser: () => ({ requestJira: jira, requestConfluence: wiki }) },
 }));
 vi.mock('@forge/kvs', async importOriginal => ({
@@ -47,6 +48,26 @@ beforeEach(() => {
 });
 
 describe('settings boundary', () => {
+  it('checks the API origin for product-specific Confluence identifiers', async () => {
+    const runtime = vi.mocked((await import('@forge/api')).getAppContext);
+    const contexts = [{ toString: () => 'ari:cloud:confluence::site/product-id' }];
+    runtime.mockReturnValue({ installation: { contexts } } as unknown as ReturnType<typeof runtime>);
+    const preview = () => invoke('previewSource', { page: save.page });
+    wiki.mockImplementationOnce(() => ok({ ...originalPage, _links: { base: 'https://demo.atlassian.net/wiki' } }));
+    expect(await preview()).toMatchObject({ status: 'ok', clauseIds: ['D-04', 'E-02', 'D-05'] });
+    wiki.mockImplementationOnce(() => ok({ ...originalPage, _links: { base: 'https://other.atlassian.net/wiki' } }));
+    expect(await invoke('saveConfig', save)).toMatchObject({ status: 'connection-required' });
+    wiki.mockImplementationOnce(() => ok({ ...originalPage, _links: undefined }));
+    expect(await preview()).toMatchObject({ status: 'connection-required' });
+    expect(set).not.toHaveBeenCalled();
+  });
+  it('uses the runtime installation when resolver metadata is incomplete', async () => {
+    const runtime = vi.mocked((await import('@forge/api')).getAppContext);
+    runtime.mockReturnValueOnce({ installation: { contexts: [{ toString: () => connected }] } } as unknown as ReturnType<typeof runtime>);
+    expect(await invoke('previewSource', { page: save.page }, 'admin', '')).toMatchObject({ status: 'ok' });
+    runtime.mockReturnValueOnce({ installation: { contexts: [] } } as unknown as ReturnType<typeof runtime>);
+    expect(await invoke('previewSource', { page: save.page })).toMatchObject({ status: 'connection-required' });
+  });
   it.each(['', connected + '2'])('SG02 requires the same site connection before any read (%s)', async connection => {
     expect(await invoke('inspectIssue', issue, 'admin', connection)).toEqual({
       status: 'connection-required', message: expect.stringContaining('Connect Confluence'),
@@ -138,10 +159,10 @@ describe('review boundary', () => {
     }
   });
   it('requests an exact prior version and rejects a current-body substitution', async () => {
-    expect(await readPage('20001', 1)).toEqual(originalPage);
+    expect(await readPage('20001', undefined, 1)).toEqual(originalPage);
     expect(wiki.mock.calls[0]?.[0].value).toBe('/wiki/api/v2/pages/20001?body-format=storage&version=1');
     wiki.mockReturnValueOnce(ok(revisedPage));
-    expect(await guarded(() => readPage('20001', 1))).toMatchObject({ status: 'unavailable' });
+    expect(await guarded(() => readPage('20001', undefined, 1))).toMatchObject({ status: 'unavailable' });
   });
 });
 
