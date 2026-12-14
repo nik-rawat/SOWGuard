@@ -71,7 +71,7 @@ def verify(body,number):
 
 def command(agent):
     return ["codex","exec","--ephemeral","--skip-git-repo-check","--cd",str(ROOT),
-            "--model",agent["model"],"-c",'model_reasoning_effort="medium"',
+            "--sandbox","workspace-write","--model",agent["model"],"-c",'model_reasoning_effort="medium"',
             "-c","agents.enabled=false","--color","never","-"]
 
 def update(index):
@@ -108,14 +108,19 @@ Exit after this phase. Your final answer should contain a brief, sanitized statu
         env={**os.environ,BLOCK:number}
         # Stream no worker transcript into the parent's context or persistent files.
         proc=subprocess.run(command(agent),cwd=ROOT,input=prompt,text=True,env=env,
-                            stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+                            stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         if proc.returncode:
             tail=proc.stderr.strip().splitlines()
             if tail:
                 print("CLI diagnostic (not saved):",tail[-1][:240],file=sys.stderr)
             raise ValueError(f"Codex exited {proc.returncode}")
         body=sheet.read_text()
-        verify(body,number)
+        try:
+            verify(body,number)
+        except ValueError:
+            if proc.stdout.strip():
+                print("Worker summary (not saved):", proc.stdout.strip()[:600], file=sys.stderr)
+            raise
     except (ValueError,OSError,KeyboardInterrupt) as error:
         body=sheet.read_text() if sheet.exists() else ""
         note=re.search(r"^Attention:[ \t]*(.*)$",body,re.M)
