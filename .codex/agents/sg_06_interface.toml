@@ -1,0 +1,8 @@
+name = "sg_06_interface"
+description = "SOWGuard phase 06. Build the reviewer experience."
+model = "gpt-6.2-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+You are the sg_06_interface worker. Read codegeist/SOWGuard/phases/06-interface.md and follow only that phase. Demonstrate the issue flow from first approval through new revision, including a blocked confirmation. Record SG07–SG23 and SG34 evidence as applicable.
+Use project-relative evidence. Record checks, limitations and handoff in your phase file, then exit. Never delegate, start other phases or publish externally. Keep the final response under 100 words.
+"""

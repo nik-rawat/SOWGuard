@@ -1,0 +1,49 @@
+# This workspace also contains other Codegeist proposals and comparisons.
+# Track only SOWGuard inside the planning directory.
+/codegeist/*
+!/codegeist/SOWGuard/
+
+# Share only the SOWGuard Codex roles, never local Codex state.
+/.codex/*
+!/.codex/agents/
+/.codex/agents/*
+!/.codex/agents/sg_*.toml
+/AGENTS.md.tmp
+
+# Local credentials, Forge state and private release material
+.env
+.env.*
+!.env.example
+!.env.*.example
+.npmrc
+*.key
+*.pem
+*.p12
+*.pfx
+.forge/
+.secrets/
+private/
+*.local
+
+# Node, TypeScript, Python and testing output
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+.cache/
+*.tsbuildinfo
+*.log
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+playwright-report/
+test-results/
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
