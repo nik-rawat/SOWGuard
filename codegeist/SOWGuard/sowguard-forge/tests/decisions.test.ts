@@ -660,3 +660,64 @@ it('SG15 rejects unsupported content introduced after preview without changing t
   expect(await commit(proof)).toMatchObject({ status: 'unavailable', message: expect.stringContaining('embedded content') });
   expect(stored()?.revision).toBe(1);
 });
+
+it('SG36 reviews a weekly report, keeps the pending request through a source change and accepts daily', async () => {
+  current = structuredClone(originalIssue);
+  current.fields.summary = 'Inventory report';
+  current.fields.description.content[0]!.content[0]!.text = 'Report weekly.';
+  page = structuredClone(originalPage);
+  page.title = 'Warehouse operations';
+  page.id = '20002';
+  page.body.storage.value = '<p>W-7 | Report weekly.</p>';
+  expect(await call('saveConfig', { ...mapping, page: page.id, revision: 1 })).toMatchObject({ status: 'ok' });
+  const ids = ['W-7'];
+  expect(await inspect()).toMatchObject({ comparison: { status: 'Awaiting first review' } });
+  expect(await commit(await preview({ ids }))).toMatchObject({ status: 'ok' });
+  expect(await inspect()).toMatchObject({ approvedRevision: 1, comparison: { status: 'Reviewed inputs unchanged' } });
+  current.fields.description.content[0]!.content[0]!.text = 'Report daily.';
+  const changed = await inspect();
+  expect(changed).toMatchObject({ comparison: { status: 'Review required',
+    clauses: [{ id: 'W-7', text: 'Report weekly.' }],
+    changes: expect.arrayContaining([
+      { kind: 'removed', lines: [expect.objectContaining({ text: 'Report weekly.' })] },
+      { kind: 'added', lines: [expect.objectContaining({ text: 'Report daily.' })] },
+    ]) } });
+  expect(await commit(await preview({ ids, revision: 1, action: 'change-request' }))).toMatchObject({ status: 'ok' });
+  expect(await inspect()).toMatchObject({ approvedRevision: 1, pendingOutdated: false });
+  const prior = page;
+  page = structuredClone(prior);
+  page.version.number++;
+  page.body.storage.value = '<p>W-7 | Report daily.</p>';
+  wiki.mockImplementation(({ value }) => Response.json(value.includes('version=1') ? prior : page));
+  expect(await inspect()).toMatchObject({ approvedRevision: 1, pendingOutdated: true,
+    comparison: { status: 'Review required', flags: { jiraChanged: true, pending: true,
+      clauseChanged: true, sourceVersionChanged: true, priorUnavailable: false },
+      clauses: [{ id: 'W-7', previous: 'Report weekly.', text: 'Report daily.' }] } });
+  expect(await commit(await preview({ ids, revision: 2, action: 'accept' }))).toMatchObject({ status: 'ok' });
+  expect(await inspect()).toMatchObject({ approvedRevision: 2, approvedVersion: 2,
+    comparison: { status: 'Reviewed inputs unchanged', flags: { pending: false } } });
+});
+
+it.each(['small', 'large'])('SG35 times synthetic %s inspections', async size => {
+  if (size === 'large') {
+    current = structuredClone(originalIssue);
+    current.fields.description.content[0]!.content[0]!.text = 'x'.repeat(11950);
+    page = structuredClone(originalPage);
+    page.body.storage.value += Array.from({ length: 27 }, (_, i) =>
+      '<p>R-' + i + ' | ' + 'y'.repeat(990) + '</p>').join('');
+  }
+  await approve();
+  const elapsed: number[] = [];
+  let errors = 0;
+  for (let i = 0; i <= 50; i++) {
+    const start = performance.now();
+    const result = await inspect();
+    elapsed.push(performance.now() - start);
+    if (!result || typeof result !== 'object' || !('comparison' in result) ||
+      (result.comparison as { status: string }).status !== 'Reviewed inputs unchanged') errors++;
+  }
+  const first = elapsed.shift()!;
+  elapsed.sort((a, b) => a - b);
+  console.info(size, { first, warmP95: elapsed[47], errors });
+  expect(errors).toBe(0);
+});

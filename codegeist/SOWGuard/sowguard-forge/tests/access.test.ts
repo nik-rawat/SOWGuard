@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handler } from '../src/index';
 import { readPage, guarded } from '../src/adapters/products';
 import type { Config } from '../src/adapters/config';
-import { originalIssue, originalPage, revisedPage } from './fixtures/scope';
+import { originalIssue, originalPage, revisedIssue, revisedPage } from './fixtures/scope';
 
 const { jira, wiki, get, set, execute } = vi.hoisted(() => ({
   jira: vi.fn(), wiki: vi.fn(), get: vi.fn(), set: vi.fn(), execute: vi.fn(),
@@ -152,4 +152,35 @@ it('SG06 rejects duplicate clauses on both preview and save', async () => {
   for (const result of [await invoke('previewSource', { page: save.page }), await invoke('saveConfig', save)])
     expect(result).toMatchObject({ status: 'unavailable', message: expect.stringContaining('duplicate Confluence clause ID E-02') });
   expect(set).not.toHaveBeenCalled();
+});
+
+describe('resolver smoke', () => {
+  it.each([undefined, null, {}, { issueId: 'bad' }, { ...issue, reviewer: 'admin' }])(
+    'rejects malformed inspection before I/O (%j)', async payload => {
+      expect(await invoke('inspectIssue', payload)).toEqual({ status: 'invalid-input', message: expect.any(String) });
+      for (const operation of [jira, wiki, get, set]) expect(operation).not.toHaveBeenCalled();
+    });
+  it('previews a published source without creating a mapping', async () => {
+    expect(await invoke('previewSource', { page: save.page })).toMatchObject({
+      status: 'ok', pageId: save.page, version: 1, revision: 0, clauseIds: ['D-04', 'E-02', 'D-05'],
+    });
+    expect(set).not.toHaveBeenCalled();
+    for (const request of [...jira.mock.calls, ...wiki.mock.calls])
+      expect(request[1]?.method ?? 'GET').toBe('GET');
+  });
+  it('provides repeatable versions of the same synthetic issue and scope page', () => {
+    expect(revisedIssue.id).toBe(originalIssue.id);
+    expect(revisedIssue.fields.timetracking).toEqual(originalIssue.fields.timetracking);
+    expect(revisedIssue.fields.description.content).toEqual([
+      ...originalIssue.fields.description.content,
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Synchronize customer records to Salesforce every hour.' }],
+      },
+    ]);
+    expect(revisedPage.id).toBe(originalPage.id);
+    expect(revisedPage.version.number).toBe(originalPage.version.number + 1);
+    expect(originalPage.body.storage.value).toContain('E-02 | Automated synchronization');
+    expect(revisedPage.body.storage.value).toContain('E-02 | Hourly outbound Salesforce synchronization');
+  });
 });
