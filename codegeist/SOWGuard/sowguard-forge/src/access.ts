@@ -34,7 +34,7 @@ function caller(context: unknown, requireConnection = true) {
       verifyOrigin = true;
     }
   }
-  return { verifyOrigin, accountId, projectId: extension.project.id, issueId: extension.issue?.id };
+  return { verifyOrigin, accountId, installContext, projectId: extension.project.id, issueId: extension.issue?.id };
 }
 
 async function setup(context: unknown, input: string) {
@@ -83,7 +83,7 @@ export async function authorizedInputs(context: unknown, payload: unknown) {
   if (config.reviewer !== user.accountId) fail('denied');
   const expectedOrigin = user.verifyOrigin ? await jiraOrigin() : undefined;
   const page = await readPage(config.pageId, expectedOrigin);
-  return { config, issue, page, expectedOrigin };
+  return { config, issue, page, expectedOrigin, installContext: user.installContext };
 }
 
 // Erasure never requires Confluence access or returns stored evidence.

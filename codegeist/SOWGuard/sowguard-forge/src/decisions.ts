@@ -33,8 +33,12 @@ async function inspect(context: unknown, payload: unknown) {
 }
 
 export async function inspectAuthorized(inputs: Inputs, mode: 'inspect' | 'read-only' = 'inspect') {
+  return (await inspectWithReview(inputs, mode)).inspection;
+}
+
+export async function inspectWithReview(inputs: Inputs, mode: 'inspect' | 'read-only') {
   const { review } = await loadReview(inputs.config, inputs.issue.id, mode);
-  return evidence(inputs, review);
+  return { review, inspection: await evidence(inputs, review) };
 }
 
 async function evidence({ config, issue, page, expectedOrigin }: Inputs, review?: Review) {

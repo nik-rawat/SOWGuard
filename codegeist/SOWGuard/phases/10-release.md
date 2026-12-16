@@ -8,6 +8,10 @@ Prior handoffs — [09](./09-verification.md)
 
 The development results below refer to 2.4.0 and predate the Rovo build. Verify the new fingerprint before rollout. When the agent is included in the candidate, check the [reconciliation acceptance tests](../RECONCILIATION-TESTS.md) in addition to the manual flow. Confirm caller identity, Rovo availability and required Jira scope consent on a fresh site. Update the judge guide from actual observations before sharing.
 
+## Development deployment of the Rovo evidence build
+
+On 16 December 2026 at 23:32 IST, Forge reported development 2.5.0 active from commit `5c2eb44`. A clean snapshot passed typecheck, 81 tests and deploy-time lint. The existing major 2 installation remained up to date with Jira and Confluence connected. No scope consent changed. The browser and native Chrome controls were unavailable, so this confirms deployment only. Rovo launch, live action context and an independent installation remain unverified.
+
 ## Parent authorization and preflight
 
 14 December 2026 · Development only. The parent handled deployment and hosted testing. This supersedes the previous local-only preflight. No production, sharing, independent installation or submission authorization. The worker must stay offline, preserve all code and existing work, validate the phase 09 digest and local checks, and incorporate only the parent observations below. Update the five applicable matrix rows with clearly scoped development Actual and evidence references. Keep release verdicts blank pending independent retest. Record what still prevents release and leave the phase blocked. Keep the earlier verification as dated history.

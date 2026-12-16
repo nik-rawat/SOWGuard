@@ -2,13 +2,13 @@ import { z } from 'zod';
 
 const candidateId = z.string().regex(/^[A-Za-z0-9_-]{1,32}$/);
 const minutes = z.int().nonnegative().max(366 * 24 * 60);
+export const repairCandidate = z.strictObject({
+  id: candidateId, required: z.boolean(), minutes: minutes.nullable(),
+  priority: z.int().nonnegative().max(100),
+  dependsOn: z.array(candidateId).max(7),
+});
 export const repairPlan = z.strictObject({
-  availableMinutes: minutes,
-  candidates: z.array(z.strictObject({
-    id: candidateId, required: z.boolean(), minutes: minutes.nullable(),
-    priority: z.int().nonnegative().max(100),
-    dependsOn: z.array(candidateId).max(7),
-  })).min(1).max(8),
+  availableMinutes: minutes, candidates: z.array(repairCandidate).min(1).max(8),
 });
 
 export function evaluateRepairCapacity(plan: z.infer<typeof repairPlan>) {

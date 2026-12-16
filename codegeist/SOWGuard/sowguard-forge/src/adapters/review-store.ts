@@ -38,7 +38,9 @@ const control = z.strictObject({ generation: z.uuid() });
 type Control = z.infer<typeof control>;
 const controls = 'review-control';
 const reviews = 'issue-review';
+const drafts = 'repair-draft';
 const issueKey = (config: Config, issueId: string) => config.projectId + ':' + issueId;
+const draftKey = (config: Config, issueId: string) => 'draft:' + issueKey(config, issueId);
 
 function mapping(config: Config) {
   return { entityName, conditions: new Filter<Config>().and('generation', where.equalTo(config.generation)) };
@@ -47,6 +49,28 @@ function mapping(config: Config) {
 async function generationFor(key: string) {
   const value = await kvs.entity<Control>(controls).get('control:' + key);
   return value === undefined ? undefined : control.parse(value).generation;
+}
+
+export function getRepairDraft(config: Config, issueId: string) {
+  return kvs.entity<unknown>(drafts).get(draftKey(config, issueId));
+}
+
+export async function writeRepairDraft<T extends { token: string }>(
+  config: Config, review: Review, before: string | undefined, after: T, ttlSeconds: number,
+) {
+  if (Date.parse(review.expiresAt) <= Date.now() || ttlSeconds < 1) fail('conflict');
+  checkBytes(after);
+  const key = issueKey(config, review.issueId);
+  const guard = new Filter<{ token: string }>().and('token',
+    before === undefined ? where.notExists() : where.equalTo(before));
+  await kvs.transact().check(config.projectId, mapping(config))
+    .check('control:' + key, { entityName: controls,
+      conditions: new Filter<Control>().and('generation', where.equalTo(review.generation)) })
+    .check(key, { entityName: reviews, conditions: new Filter<Review>()
+      .and('generation', where.equalTo(review.generation)).and('revision', where.equalTo(review.revision)) })
+    .set(draftKey(config, review.issueId), after, { entityName: drafts, conditions: guard },
+      { ttl: { unit: 'SECONDS', value: ttlSeconds } })
+    .execute();
 }
 
 export async function loadReview(config: Config, issueId: string, mode: 'inspect' | 'initialize' | 'read-only' = 'inspect') {
@@ -103,7 +127,8 @@ export async function writeReview(config: Config, issueId: string, generation: s
     tx.check('control:' + key, controlGuard).set(key, schema.parse(after), recordGuard);
     if (before && Date.parse(before.expiresAt) <= Date.now()) fail('conflict');
   } else {
-    tx.set('control:' + key, { generation: randomUUID() }, controlGuard).delete(key, recordGuard);
+    tx.set('control:' + key, { generation: randomUUID() }, controlGuard).delete(key, recordGuard)
+      .delete(draftKey(config, issueId), { entityName: drafts });
   }
   try {
     await tx.execute();

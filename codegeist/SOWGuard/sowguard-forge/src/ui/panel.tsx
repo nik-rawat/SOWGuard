@@ -8,6 +8,7 @@ import type { Confirmation, Intent } from '../decisions';
 import { DecisionReason, ReviewDialog, type Dialog } from './confirmation';
 import { actionLabels, Coverage, localTime, ReviewedEvidence, SourceLink, type Inspection } from './evidence';
 import { FailureMessage, invoke, transportFailure, useRetryWait } from './shared';
+import { RepairDraftPanel } from './repair-draft';
 
 export function ReviewPanel({ issueId }: { issueId: string }) {
   const [inspection, setInspection] = useState<Inspection>();
@@ -200,6 +201,7 @@ export function ReviewPanel({ issueId }: { issueId: string }) {
             </Button>
           )}
           {assistantStatus === 'unavailable' && <Text>Rovo is unavailable. You can continue reviewing here.</Text>}
+          {!first && <RepairDraftPanel issueId={issueId} disabled={!!dialog} />}
           <Stack space="space.100">
             <Heading as="h3" size="small">{first ? 'Select clauses for first approval' : 'Confirm clause selection for a new revision'}</Heading>
             <Text>Select one to three clauses{missing ? ', including replacements for missing selections' : ''}. {ids.length} selected.</Text>

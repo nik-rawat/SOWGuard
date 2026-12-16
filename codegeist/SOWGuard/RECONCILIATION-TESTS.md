@@ -18,6 +18,24 @@ All hosted cases are pending. Use synthetic material, include the tested build a
 | RC12 | Apply a complete repair | Reread Jira and demonstrate the actual operations, planned coverage and open verification separately. |
 | RC13 | Unseen amendment and independent reviewer | Report incorrect mappings and elapsed time against the manual workflow. |
 
+## Hosted smoke for the staged-draft milestone
+
+Open an approved synthetic issue from the existing Jira development project. In SOWGuard choose **Open Rovo review**. Ask the agent to load the issue evidence and verify the issue key and available clause versions. Then ask it to stage a private QA follow-up using one of the selected clauses, with an explicit estimate and capacity. Open the SOWGuard panel and load the draft. Change the proposed wording and available minutes, save, and reload the issue. Verify the newer values and the updated feasibility verdict. Check Jira history to confirm the draft did not modify the issue. Run the same request from a restricted account and record whether the agent and panel deny access.
+
+For each step record the build, role and observed result. A deployed module or simulated caller alone does not establish hosted behavior.
+
+## Proposal handoff checks
+
+Use the same authorized reviewer for the Rovo sidebar and the Jira issue panel. These checks apply before enabling any Jira repair writes.
+
+| Scenario | Expected result |
+|---|---|
+| Rovo stages a proposal and the reviewer opens the independent panel | The panel shows the same source version, candidates and proposed changes. Jira issue history stays unchanged during staging. |
+| Reviewer edits the proposal and saves | The server validates the revised fields and recomputes the capacity verdict. Invalid issue references and invented clause IDs are rejected. |
+| Two tabs edit the same draft | An older edit must not silently overwrite a newer draft. Reload shows the current draft or a conflict. |
+| Linked Jira evidence or the approved baseline changes | Loading and saving the original draft results in a refresh requirement. |
+| Approval is purged, the reviewer changes or the draft expires | The earlier draft is no longer readable. The current reviewer can start a fresh review when authorized. |
+
 ## Seed the main scenario
 
 In the synthetic project, publish three separate plain Confluence paragraphs and approve the initial version against the anchor issue.

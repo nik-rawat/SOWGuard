@@ -2,6 +2,7 @@ import { inspectIssue, previewDecision, commitDecision, previewPurge, purgeRevie
 import { previewSource, saveConfig } from "./access";
 import { makeResolver } from '@forge/resolver';
 import type { ResolverDefinitions } from './contracts';
+import { loadRepairDraft, saveRepairDraft } from './repair-drafts';
 
 export const handler = makeResolver<ResolverDefinitions>({
   previewSource: ({ context, payload }) => previewSource(context, payload),
@@ -11,4 +12,6 @@ export const handler = makeResolver<ResolverDefinitions>({
   commitDecision: ({ context, payload }) => commitDecision(context, payload),
   previewPurge: ({ context, payload }) => previewPurge(context, payload),
   purgeReview: ({ context, payload }) => purgeReview(context, payload),
+  loadRepairDraft: ({ context, payload }) => loadRepairDraft(context, payload),
+  saveRepairDraft: ({ context, payload }) => saveRepairDraft(context, payload),
 });

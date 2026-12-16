@@ -88,3 +88,5 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 12:25Z · 10/bc05a70aa8 · HOLD · Codex exited 1 · One development site and one reviewer only. No independent verdicts, verified production consent, frozen build or tested judge link. Storage races, retry, purge and access checks remain open.
 - 2026-12-14 18:37Z · 08/1e60167444 · START · sg_08_assistant · gpt-6.2-sol · medium
 - 2026-12-14 18:53Z · 08/1e60167444 · HOLD · Unfinished sub-phase or review checkbox · Editable staging, hosted Rovo behavior and repair write recovery remain unverified. Local candidate assessment covers supplied estimates and dependencies only.
+- 2026-12-16 18:01Z · 08/3034778116 · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-16 18:09Z · 08/3034778116 · HOLD · Unfinished sub-phase or review checkbox · Hosted Rovo behavior, storage and human-confirmed Jira operations with partial-write recovery remain unverified. Local capacity uses supplied estimates.

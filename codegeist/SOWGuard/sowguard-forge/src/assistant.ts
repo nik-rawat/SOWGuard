@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { authorizedInputs } from './access';
 import { capacitySeconds, fail, guarded, id, linkedIssueLimit, readLinkedRelease } from './adapters/products';
 import { inputDigest, snapshot } from './comparison';
-import { inspectAuthorized } from './decisions';
+import { inspectWithReview } from './decisions';
 import { evaluateRepairCapacity, repairPlan } from './repair-capacity';
 
 const locator = z.union([id, z.int().positive().transform(String)]);
@@ -15,7 +15,7 @@ const issueContext = z.object({
   }),
 });
 const evidenceInput = issueContext.extend({ capacitySeconds: capacitySeconds.optional() });
-const proposalInput = issueContext.extend({
+export const proposalInput = issueContext.extend({
   evidenceReference: z.string().regex(/^[0-9a-f]{64}$/),
   proposal: z.string().min(1).max(4096),
 });
@@ -25,7 +25,8 @@ const invocation = z.object({
 });
 
 type LinkedRelease = Awaited<ReturnType<typeof readLinkedRelease>>;
-type Release = Pick<LinkedRelease, 'target' | 'partial'> & {
+type Release = Pick<LinkedRelease, 'partial'> & {
+  target: Pick<LinkedRelease['target'], 'done' | 'remainingSeconds'>;
   linked: Pick<LinkedRelease['linked'][number], 'key' | 'blocks' | 'done' | 'remainingSeconds'>[];
 };
 
@@ -48,55 +49,78 @@ export function evaluateDirectBlockers(release: Release, availableSeconds?: numb
 const textLimit = 1200;
 const diffLimit = 16;
 
-async function readReconciliation(input: z.infer<typeof issueContext>, context: unknown) {
+export async function actionReconciliation(input: z.infer<typeof issueContext>, context: unknown) {
   const { principal, installContext } = invocation.parse(context);
   const cloudId = installContext.slice(installContext.lastIndexOf('/') + 1);
   const { accountId, cloudId: pageCloud, jira } = input.context;
   if (input.issueId !== jira.issueId || (accountId !== undefined && accountId !== principal.accountId) ||
       (pageCloud !== undefined && pageCloud !== cloudId)) fail('denied');
 
-  const inputs = await authorizedInputs({
+  return readReconciliation({
     accountId: principal.accountId, installContext, cloudId,
     extension: { issue: { id: jira.issueId }, project: { id: jira.projectId } },
-  }, { issueId: input.issueId });
-  const inspection = await inspectAuthorized(inputs, 'read-only');
+  }, input.issueId);
+}
+
+function jiraEdits(comparison: Awaited<ReturnType<typeof inspectWithReview>>['inspection']['comparison']) {
+  const edits = [];
+  let evidenceOmitted = false;
+  if (comparison.status !== 'Awaiting first review') {
+    for (const part of comparison.changes) {
+      if (part.kind === 'kept') continue;
+      for (const { field, text, path, continuation, links } of part.lines) {
+        if (edits.length === diffLimit || text.length > textLimit) {
+          evidenceOmitted = true;
+          continue;
+        }
+        if (links.length) evidenceOmitted = true;
+        edits.push({ kind: part.kind, field, text, path, continuation });
+      }
+    }
+  }
+  return { edits, evidenceOmitted };
+}
+
+export async function readReconciliation(context: unknown, issueId: string) {
+  const inputs = await authorizedInputs(context, { issueId });
+  const { review, inspection } = await inspectWithReview(inputs, 'read-only');
   const comparison = inspection.comparison;
-  const reference = comparison.status === 'Awaiting first review' ||
-      comparison.flags.priorUnavailable || comparison.flags.clauseMissing ? undefined
-    : createHash('sha256').update(JSON.stringify([
-      installContext, principal.accountId, inputs.config.generation, inspection.issueId,
-      inspection.revision, inputDigest(snapshot(inputs.issue, inputs.page, inspection.ids)),
-    ])).digest('hex');
-  return { inputs, inspection, reference };
+  const jira = jiraEdits(comparison);
+  const reference = !review || comparison.status === 'Awaiting first review' ||
+      comparison.flags.priorUnavailable || comparison.flags.clauseMissing || jira.evidenceOmitted ? undefined
+    : digest([inputs.installContext, inputs.config.reviewer,
+      inputs.config.generation, inspection.issueId, review.generation, inspection.revision,
+      inputDigest(snapshot(inputs.issue, inputs.page, inspection.ids))]);
+  return { inputs, inspection, review, reference, jira };
+}
+
+const digest = (fields: unknown[]) => createHash('sha256').update(JSON.stringify(fields)).digest('hex');
+
+export function targetEvidence(reference: string | undefined, release: LinkedRelease, issueKey: string) {
+  if (!reference) return [];
+  const { target, linked } = release;
+  return [
+    { key: issueKey, ...target, kind: 'anchor' as const },
+    ...linked.map(item => ({ ...item, kind: 'linked' as const })),
+  ].filter(item => item.updated && !('evidenceOmitted' in item && item.evidenceOmitted))
+    .map(item => ({ evidenceId: digest([reference, item]), key: item.key, done: item.done, kind: item.kind,
+      issueId: 'id' in item ? item.id : undefined }));
 }
 
 export async function getScopeEvidence(payload: unknown, context: unknown) {
   const result = await guarded(async () => {
     const input = evidenceInput.parse(payload);
-    const { inputs, inspection, reference } = await readReconciliation(input, context);
+    const { inputs, inspection, reference, jira } = await actionReconciliation(input, context);
     const { comparison, issueKey, pageId, version, approvedVersion, approvedRevision } = inspection;
     if (comparison.status === 'Awaiting first review') return { assessment: 'No approved baseline' };
 
-    const edits = [];
-    let jiraEvidenceOmitted = false;
-    for (const part of comparison.changes) {
-      if (part.kind === 'kept') continue;
-      for (const { field, text, path, continuation, links } of part.lines) {
-        if (edits.length === diffLimit || text.length > textLimit) {
-          jiraEvidenceOmitted = true;
-          continue;
-        }
-        if (links.length) jiraEvidenceOmitted = true;
-        edits.push({ kind: part.kind, field, text, path, continuation });
-      }
-    }
-
     const linked = await guarded(() => readLinkedRelease(input.issueId, inputs.config.projectId));
+    const targets = linked.status === 'ok' ? targetEvidence(reference, linked, issueKey) : [];
     return {
       assessment: comparison.status, flags: comparison.flags, approvedRevision, approvedVersion,
-      evidenceReference: jiraEvidenceOmitted ? undefined : reference,
-      jira: { key: issueKey, path: `/browse/${encodeURIComponent(issueKey)}`, edits,
-        evidenceOmitted: jiraEvidenceOmitted, coverage: comparison.coverage },
+      evidenceReference: reference,
+      jira: { key: issueKey, path: `/browse/${encodeURIComponent(issueKey)}`, ...jira, coverage: comparison.coverage,
+        evidenceId: targets.find(target => target.kind === 'anchor')?.evidenceId },
       source: {
         version, path: `/wiki/pages/viewpage.action?pageId=${pageId}`,
         clauses: comparison.clauses.map(({ id: clause, text, previous, missing, changed }) => ({
@@ -105,7 +129,10 @@ export async function getScopeEvidence(payload: unknown, context: unknown) {
       },
       release: linked.status === 'ok' ? {
         coverage: 'Visible same-project direct links with standard Blocks labels', limit: linkedIssueLimit,
-        partial: linked.partial, linked: linked.linked,
+        partial: linked.partial,
+        linked: linked.linked.map(({ id, updated: _updated, ...item }) => ({
+          ...item, evidenceId: targets.find(target => target.issueId === id)?.evidenceId,
+        })),
         evaluation: evaluateDirectBlockers(linked, input.capacitySeconds),
       } : { coverage: 'Unavailable' },
     };
@@ -119,7 +146,7 @@ export async function assessRepairProposal(payload: unknown, context: unknown) {
     const { proposal, evidenceReference, ...input } = proposalInput.parse(payload);
     const plan = repairPlan.safeParse(JSON.parse(proposal));
     if (!plan.success) fail('invalid-input');
-    const { reference } = await readReconciliation(input, context);
+    const { reference } = await actionReconciliation(input, context);
     if (reference !== evidenceReference) fail('conflict');
     return { scope: 'Capacity and dependencies for the supplied candidates', evaluation: evaluateRepairCapacity(plan.data) };
   });

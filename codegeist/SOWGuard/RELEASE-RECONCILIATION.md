@@ -4,7 +4,7 @@
 
 ## Implementation status
 
-The local Forge app has a Jira panel launch and two Rovo actions. The evidence action checks the reviewer and reads the approved baseline, current source and up to five direct links. The capacity action checks a supplied proposal against bounded estimates and dependencies and detects changed anchor evidence. Linked text is bounded and omitted when unsupported. The proposal is advisory. The editable draft, confirmed writes and hosted Rovo validation are tracked in [phase 08](phases/08-assistant.md).
+The Forge app has a Jira panel launch, a permission-checked evidence action and an advisory capacity action. Development 2.5.0 contains these capabilities. The current draft branch adds an interactive staging action and a panel for loading, editing and revalidating one private proposal per issue. The draft uses a 30-minute lifetime and a revision token. Anchors and selected Jira targets must still match current evidence. The Jira issue history is unchanged by this draft workflow. Confirming and applying Jira repairs remains a separate implementation phase. See [phase 08](phases/08-assistant.md) and the [hosted smoke checks](RECONCILIATION-TESTS.md#hosted-smoke-for-the-staged-draft-milestone).
 
 ## Product scope
 

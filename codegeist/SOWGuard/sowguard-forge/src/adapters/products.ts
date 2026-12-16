@@ -76,6 +76,7 @@ export const linkedIssueLimit = 5;
 export const capacitySeconds = z.int().nonnegative().max(366 * 24 * 60 * 60);
 const releaseFields = z.object({
   timeestimate: capacitySeconds.nullable().optional(),
+  updated: z.string().min(1).optional(),
   status: z.object({ statusCategory: z.object({ key: z.enum(['new', 'indeterminate', 'done']) }) }),
 });
 const link = z.object({
@@ -107,7 +108,7 @@ export async function readLinkedRelease(issueId: string, projectId: string) {
   const root = z.object({
     id, fields: releaseFields.extend({ project: z.object({ id }), issuelinks: z.array(z.unknown()) }),
   }).parse(await json(api.asUser().requestJira(
-    route`/rest/api/3/issue/${issueId}?fields=project,status,timeestimate,issuelinks`
+    route`/rest/api/3/issue/${issueId}?fields=project,status,timeestimate,updated,issuelinks`
   )));
   if (root.id !== issueId || root.fields.project.id !== projectId) fail('denied');
   const inspected = root.fields.issuelinks.slice(0, linkedIssueLimit);
@@ -132,16 +133,16 @@ export async function readLinkedRelease(issueId: string, projectId: string) {
           summary: z.string().optional(), description: z.unknown(),
         }),
       }).parse(await json(api.asUser().requestJira(
-        route`/rest/api/3/issue/${linkedId}?fields=project,status,timeestimate,summary,description`
+        route`/rest/api/3/issue/${linkedId}?fields=project,status,timeestimate,updated,summary,description`
       )));
       if (linked.id !== linkedId || linked.fields.project.id !== projectId) fail('denied');
-      return { key: linked.key, blocks, ...releaseFacts(linked.fields),
+      return { id: linked.id, updated: linked.fields.updated, key: linked.key, blocks, ...releaseFacts(linked.fields),
         ...linkedText(linked.fields.summary, linked.fields.description) };
     });
     return result.status === 'ok' ? result : undefined;
   }));
   return {
-    target: releaseFacts(root.fields),
+    target: { ...releaseFacts(root.fields), updated: root.fields.updated },
     linked: results.filter(result => result !== undefined),
     partial: partial || results.some(result => !result),
   };

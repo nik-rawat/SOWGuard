@@ -1,4 +1,5 @@
 import type * as decisions from './decisions';
+import type * as drafts from './repair-drafts';
 type Result<K extends keyof typeof decisions> = Awaited<ReturnType<typeof decisions[K]>>;
 
 export type ResolverDefinitions = {
@@ -9,6 +10,8 @@ export type ResolverDefinitions = {
   commitDecision: (input: decisions.Confirmation) => Result<'commitDecision'>;
   previewPurge: (input: { issueId: string }) => Result<'previewPurge'>;
   purgeReview: (input: decisions.Purge) => Result<'purgeReview'>;
+  loadRepairDraft: (input: { issueId: string }) => Awaited<ReturnType<typeof drafts.loadRepairDraft>>;
+  saveRepairDraft: (input: drafts.RepairEdit) => Awaited<ReturnType<typeof drafts.saveRepairDraft>>;
 };
 
 export type AccessFailure = {
