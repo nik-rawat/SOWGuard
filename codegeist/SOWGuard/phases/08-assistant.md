@@ -55,7 +55,7 @@ Added bounded summary and description excerpts for readable same-project linked 
 
 ## Parent verification · 16 December 2026
 
-The parent reran 88 tests, seven smoke cases, typecheck, build and authenticated Forge lint with Node 24. All passed. Forge accepted development 2.6.0 from a clean draft build. The branch also contains subsequent draft editor improvements for priority, dependencies and conflict guidance. Chrome and browser access were unavailable, so installation and deployment evidence do not establish Rovo action or hosted storage behavior. No Jira work item changes were made.
+The parent reran 88 tests, seven smoke cases, typecheck, build and authenticated Forge lint with Node 24. All passed. Forge accepted development 2.6.0 from an initial clean draft build. Development 2.7.0 includes the final editor changes from commit `2bb4731`. Forge reports the draft index active and the connected Jira and Confluence installation up to date. Chrome and browser access were unavailable, so installation and deployment evidence do not establish Rovo action or hosted storage behavior. No Jira work item changes were made.
 
 ## Handoff
 
