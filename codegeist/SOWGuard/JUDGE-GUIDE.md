@@ -4,6 +4,8 @@
 
 **Goal** — Approve a manual CSV export, add a synchronization requirement without changing the estimate, and see the exact words that need another decision. Use synthetic data in a sandbox. Target setup and first result within ten minutes.
 
+This draft rehearses the verified manual approval experience. The [release reconciliation plan](RELEASE-RECONCILIATION.md#experience-and-demonstration) contains the proposed Rovo demo. Use only the steps that pass the [reconciliation acceptance tests](RECONCILIATION-TESTS.md) on the submitted build.
+
 ## 1. Install and authorize
 
 1. As a site admin, open **[insert tested Forge installation URL]**. Install SOWGuard in Jira and connect Confluence on the same cloud site. Review and accept the permissions.

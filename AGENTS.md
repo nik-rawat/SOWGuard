@@ -33,8 +33,8 @@ Each row opens exactly one specialist. Astra means GPT-6.3 Astra. Sol means GPT-
 - [x] 05 [Implement guarded approvals and retention](codegeist/SOWGuard/phases/05-decisions.md) · Astra · `sg_05_decisions`
 - [x] 06 [Build the reviewer experience](codegeist/SOWGuard/phases/06-interface.md) · Sol · `sg_06_interface`
 - [x] 07 [Investigate core failures before optional work](codegeist/SOWGuard/phases/07-core_audit.md) · Astra · `sg_07_core_audit`
-- [x] 08 [Wire the optional reviewer assistant](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
-- [x] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
+- [ ] 08 [Connect Rovo to release reconciliation](codegeist/SOWGuard/phases/08-assistant.md) · Sol · `sg_08_assistant`
+- [ ] 09 [Run independent quality and performance investigation](codegeist/SOWGuard/phases/09-verification.md) · Astra · `sg_09_verification`
 - [ ] 10 [Verify installation and release candidate](codegeist/SOWGuard/phases/10-release.md) · Astra · `sg_10_release`
 - [ ] 11 [Prepare judge instructions and demo materials](codegeist/SOWGuard/phases/11-documentation.md) · Sol · `sg_11_documentation`
 - [ ] 12 [Audit the release and consolidate last-minute risks](codegeist/SOWGuard/phases/12-final_review.md) · Astra · `sg_12_final_review`
@@ -47,7 +47,7 @@ Review the worker attention notes below at every phase boundary. A checked phase
 
 - [ ] Every phase-specific risk is resolved or explicitly excluded from the release with a reason.
 - [ ] Actual approved baseline, unchanged estimate, source edit, denial, lost response, concurrent approval and purge verified on the frozen build.
-- [ ] All P0 rows in evaluation.csv passed with evidence. Every included P1 feature was independently tested.
+- [ ] All P0 rows in evaluation.csv passed with evidence. If the Rovo workflow is included, all applicable cases in RECONCILIATION-TESTS.md have independent evidence on the frozen build.
 - [ ] Installation, permissions and judge instructions verified on a second site with the submitted build.
 - [ ] Demo is public, under five minutes, playable signed out, free of sensitive data and consistent with actual behavior.
 - [ ] Confirm current rules, time zone, eligibility, rights and category. Target 21 Dec 2026 18:00 IST. Original deadline 23 Dec 2026 01:30 IST. Recheck official rules.
@@ -86,3 +86,11 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 12:19Z · 09/79b1c3df7b · DONE · Review — No hosted verdicts. Runtime origins, permissions, storage races, cleanup, keyboard focus, latency, independent install and video remain open. No buyer trials.
 - 2026-12-14 12:24Z · 10/bc05a70aa8 · START · sg_10_release · gpt-6.3-astra · medium
 - 2026-12-14 12:25Z · 10/bc05a70aa8 · HOLD · Codex exited 1 · One development site and one reviewer only. No independent verdicts, verified production consent, frozen build or tested judge link. Storage races, retry, purge and access checks remain open.
+- 2026-12-14 18:37Z · 08/1e60167444 · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-14 18:53Z · 08/1e60167444 · HOLD · Unfinished sub-phase or review checkbox · Editable staging, hosted Rovo behavior and repair write recovery remain unverified. Local candidate assessment covers supplied estimates and dependencies only.
+- 2026-12-16 18:01Z · 08/3034778116 · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-16 18:09Z · 08/3034778116 · HOLD · Unfinished sub-phase or review checkbox · Hosted Rovo behavior, storage and human-confirmed Jira operations with partial-write recovery remain unverified. Local capacity uses supplied estimates.
+- 2026-12-18 18:29Z · 08/8fa1b5d78b · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-18 18:33Z · 08/8fa1b5d78b · HOLD · Unfinished sub-phase or review checkbox · Hosted Rovo, draft persistence and incomplete Jira write recovery remain open. Forge lint stopped during credential initialization.
+- 2026-12-18 18:42Z · 08/be4adb2fd8 · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-18 18:58Z · 08/be4adb2fd8 · HOLD · Unfinished sub-phase or review checkbox · Hosted access, storage contention and Jira execution remain open. Recovery covers the in-flight QA link. Skipped operations and older receipts require manual review.

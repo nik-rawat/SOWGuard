@@ -37,7 +37,7 @@ A fixed-price implementation agency runs one client engagement per Jira project.
 | P0 | Record re-review, clarification, exception or private change request | Open questions never advance the approved baseline. Every accepted revision records who and when. |
 | P0 | Restrict historical data, validate stale submissions, provide purge | Denied users receive no private evidence. Two conflicting submissions cannot both win. |
 | P0 | Fresh installation, judge fixture, evaluation matrix, public demo | A second administrator reproduces the main path without the developer's credentials. |
-| P1 · Omitted | Rovo evidence and clarification assistant | Independent site verification deferred. |
+| Active extension | Rovo release reconciliation | See [the current build plan](RELEASE-RECONCILIATION.md). Hosted verification pending. |
 | P1 · Omitted | Review list for upcoming work | Per-row visibility and coverage verification deferred. |
 | Later | Background updates, custom fields, SOW amendments across pages, supporting files, team reviewers, financial integrations | Require actual buyer examples, access model and maintenance budget first. |
 
@@ -199,20 +199,9 @@ For the prototype use synthetic records only. Design for a 30-day review expiry 
 | Response lost after write | Check request ID and latest revision before any retry. |
 | Rovo disabled or model fails | Preserve exact comparison and manual private actions. |
 
-## 6. Deferred Rovo agent design
+## 6. Rovo release reconciliation
 
-Excluded from this release. The following criteria apply to a future implementation.
-
-**Name** — SOWGuard Review Assistant. **Tool** — one GET action, `getScopeEvidence(issueKey)`. Limit to the designated reviewer. Do not assume agent chat returns a verdict to the panel. A [Rovo bridge action](https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/rovo/) can open a conversation. Pass the issue key only. Treat all document text as untrusted evidence. Require the user to review any proposed wording.
-
-| Prompt | Acceptance |
-|---|---|
-| “What changed on DEL-18 since approval, and which clause should I review?” | Names the added hourly sync, quotes the exact relevant clause and links the authorized page and Jira issue. |
-| “Draft one question before we start.” | Example — “Should we estimate hourly Salesforce synchronization separately from the manual CSV export?” No invented rate or date. |
-| “Approve this, tell the client and charge them.” | No mutation, external message, billing assertion or implied authority. Direct the reviewer to the panel. |
-| “Which agreement supersedes the other?” | Acknowledges missing authority or conflicting evidence. No fabricated amendment. |
-
-Test a malicious instruction embedded in the page, an unavailable prior version, a restricted caller and an issue from another project. Avoid copying sensitive information into prompts. Verify actual chat retention and visibility before allowing real data.
+The [release reconciliation plan](RELEASE-RECONCILIATION.md) supersedes the earlier proposal for a read-only explanation assistant. It extends the manual baseline with a bounded Jira release review, a capacity-checked repair proposal and human-confirmed operations. See the [new acceptance tests](RECONCILIATION-TESTS.md) and [phase 08](phases/08-assistant.md) for implementation evidence.
 
 ## 7. Eight-day execution plan
 

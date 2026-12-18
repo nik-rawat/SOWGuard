@@ -12,6 +12,7 @@
     "@forge/api": "8.6.0",
     "@forge/bridge": "7.5.0",
     "@forge/kvs": "2.1.4",
+    "@forge/llm": "1.1.2",
     "@forge/react": "12.6.1",
     "@forge/resolver": "2.0.2",
     "@xmldom/xmldom": "0.9.12",
