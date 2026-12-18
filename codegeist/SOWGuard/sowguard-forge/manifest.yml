@@ -1,4 +1,8 @@
 modules:
+  llm:
+    - key: sowguard-repair-model
+      model:
+        - claude
   jira:projectSettingsPage:
     - key: sowguard-project-settings
       resource: settings
@@ -121,6 +125,7 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - write:jira-work
     - read:page:confluence
     - storage:app
 app:
@@ -133,6 +138,14 @@ app:
       required: false
   storage:
     entities:
+      - name: repair-execution
+        attributes:
+          token:
+            type: string
+          status:
+            type: string
+          results:
+            type: any
       - name: repair-draft
         attributes:
           token:

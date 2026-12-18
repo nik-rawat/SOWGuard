@@ -12,6 +12,12 @@ If feasible in this slice add bounded linked Jira evidence (same project, no tra
 
 Implement 08.4 in the app and update this sheet. Add an interactive Rovo CREATE action to store a bounded structured repair proposal, then let the designated reviewer load, edit and revalidate it from the Jira issue panel. Use validated evidence IDs and a fresh comparison for all operations. Bind drafts to the caller, anchor, active review and Confluence version, and recheck links targeted by the proposal. Include expiration and stale or revoked access handling. Use Jira and Confluence reads and Forge draft storage only. Preserve approval and purge behavior. Add specific regression cases. Do not deploy or enable sharing. Focus on a complete local proposal review slice. Parent owns integration review and hosted work. Leave 08.5 unchecked until hosted writes are actually verified.
 
+## 18 December continuation · reviewer-confirmed execution
+
+Implement the confirmed execution slice of 08.5 locally. Own the new repair execution service/adapter, its tests and the necessary additions to manifest, resolver index, contracts and draft panel. Parent concurrently owns automatic proposal generation, package dependencies, repair-drafts.ts and its generation tests. Coordinate through a new exported server-only draft preparation entry in repair-drafts.ts called prepareRepairExecution(context, issueId, token), returning fresh { evidence, draft, evaluation } or throwing through the existing authorization. Do not edit repair-drafts.ts yourself. Parent will add that function shortly.
+
+Show the exact selected operations and require human confirmation. Only the asUser path may write to Jira and only after fresh evidence, permission and capacity checks. Derive all Jira targets from current scoped server evidence. Implement as much of criterion update, QA issue creation, linking and read-back as can be verified. For any create use a durable claim and an operation marker. Keep ambiguous outcomes visible and avoid blind duplicate writes. Consider Jira edit concurrency and partial success explicitly. Add focused tests. Do not deploy, change live data or enable scopes on any tenant. Leave 08.5 unchecked until hosted results exist.
+
 ## Sub-phases
 
 - [x] 08.1 Register the Forge reconciliation agent and a caller-scoped evidence action.
@@ -57,12 +63,27 @@ Added bounded summary and description excerpts for readable same-project linked 
 
 The parent reran 88 tests, seven smoke cases, typecheck, build and authenticated Forge lint with Node 24. All passed. Forge accepted development 2.6.0 from an initial clean draft build. Development 2.7.0 includes the final editor changes from commit `2bb4731`. Forge reports the draft index active and the connected Jira and Confluence installation up to date. Chrome and browser access were unavailable, so installation and deployment evidence do not establish Rovo action or hosted storage behavior. No Jira work item changes were made.
 
+## Verification · attempt 8fa1b5d78b
+
+- The [draft panel](../sowguard-forge/src/ui/repair-draft.tsx) previews the capacity-selected operations for the saved revision. It shows the proposed wording, scoped Jira key, clause IDs and planned minutes. Deferred work remains outside the preview. The preview is unavailable during unsaved edits and a required capacity shortfall.
+- The [panel-only resolver](../sowguard-forge/src/repair-preview.ts) reuses the server preparation entry to reauthorize the caller, reread the issue and both source versions, match the draft token, check selected linked evidence and recompute capacity. It returns display fields only. The [agent manifest](../sowguard-forge/manifest.yml) has two GET actions and one CREATE action for private draft storage. The preview requires no storage or product writes.
+- The [local regression](../sowguard-forge/tests/decisions.test.ts) verified a restricted caller, substituted issue, superseded token, revoked link access, deferred work, edited wording, shortfall and GET-only product calls. No storage transaction occurred during preview. The full suite also covered unavailable history, instruction-like evidence, lost staging responses and purge during a draft save. The [access smoke harness](../sowguard-forge/tests/access.test.ts) mocks the proposal model so it can run outside Forge.
+- On Node 24, 91 tests and 7 smoke cases passed, along with typecheck, build, installed manifest validation and the whitespace check. Full Forge lint stopped during credential initialization.
+- Hosted Rovo invocation, draft persistence and reviewer-confirmed execution were outside this local run. Criterion updates, QA creation, linking and recovery from incomplete Jira writes are outstanding. No live verdicts were available for [evaluation.csv](../evaluation.csv). Sub-phase 08.5 and the review item remain open.
+
+## Parent verification · 19 December 2026
+
+- The issue panel now prepares a private proposal automatically for a changed approved scope using Forge LLM. It reuses a fresh draft and rechecks the source and target references when the model returns. Unknown capacity is explicit. A reviewer can decide whether to proceed with required work while deferring optional work.
+- The reviewer sees the current operation preview and confirms its application. The local Jira path can append a criterion, create a QA task and link work. A conditional record claims each review revision before Jira is changed. The app rereads Jira, records outcomes and looks up a QA marker after an ambiguous create. A repeated confirmation returns the receipt. Receipts retain permitted issue keys for up to 30 days. An unresolved operation is surfaced for review.
+- Typecheck, build, 94 tests and seven smoke cases passed. Local Jira mocks covered a verified QA creation, a lost response recovered by its marker, a partial link failure and repeated confirmations. Forge lint reported the required major upgrade consent and no lint errors or warnings.
+- No hosted results are recorded. The app must be upgraded with the Forge LLM module and Jira write scope. The run currently starts when the reviewer opens the issue panel. Background preparation, application against live Jira, atomic edits for concurrent third-party Jira changes and post-repair obligation verification remain open.
+
 ## Handoff
 
-Evidence: Local CREATE staging and panel editing verified with 88 tests, 7 smoke cases, typecheck, build and manifest validation. See attempt 3034778116.
+Evidence: Local panel preview and draft boundaries verified with 91 tests, 7 smoke cases, typecheck, build and manifest validation. See attempt 8fa1b5d78b.
 
-Next: Run hosted draft smoke with authorized synthetic issues and record observations in the reconciliation acceptance tests. Implement human-confirmed Jira repairs and recovery after verifying the draft handoff.
+Next: Upgrade an authorized sandbox installation and verify the full automatic preparation, approval, write and read-back path on synthetic Jira issues.
 
-Attention: Hosted Rovo behavior, storage and human-confirmed Jira operations with partial-write recovery remain unverified. Local capacity uses supplied estimates.
+Attention: Hosted Rovo, draft persistence and incomplete Jira write recovery remain open. Forge lint stopped during credential initialization.
 
 State: blocked

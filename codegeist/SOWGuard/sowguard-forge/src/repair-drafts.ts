@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { fail, guarded, id, readLinkedRelease } from './adapters/products';
 import { clauseId, getRepairDraft, writeRepairDraft } from './adapters/review-store';
 import { actionReconciliation, proposalInput, readReconciliation, targetEvidence } from './assistant';
+import { proposeRepair } from './plan-repair';
 import { evaluateRepairCapacity, repairCandidate, repairPlan } from './repair-capacity';
 
 const evidenceId = z.string().regex(/^[a-f0-9]{64}$/);
@@ -15,6 +16,8 @@ const candidate = repairCandidate.extend({
 const proposal = repairPlan.extend({ candidates: z.array(candidate).min(1).max(8) });
 const stageInput = proposalInput.extend({ proposal: z.string().min(1).max(8192) });
 const loadInput = z.strictObject({ issueId: id });
+const readInput = loadInput.extend({ prepare: z.literal(true).optional() });
+const generated = z.strictObject({ candidates: z.array(candidate.omit({ minutes: true })).min(1).max(8) });
 const editInput = loadInput.extend({ token: z.uuid(), proposal });
 const record = z.strictObject({
   token: z.uuid(),
@@ -36,6 +39,7 @@ async function freshEvidence(reconciliation: Awaited<ReturnType<typeof readRecon
     config: inputs.config, review, reference, anchorEvidenceId: anchor.evidenceId,
     issueKey: inspection.issueKey, version: inspection.version, targets,
     clauses: inspection.comparison.clauses.map(({ id, changed }) => ({ id, changed })),
+    release,
     partial: release.partial || targets.length < release.linked.length + 1,
   };
 }
@@ -117,13 +121,57 @@ export async function stageRepairDraft(payload: unknown, context: unknown) {
 
 export function loadRepairDraft(context: unknown, payload: unknown) {
   return guarded(async () => {
-    const { issueId } = loadInput.parse(payload);
-    const evidence = await freshEvidence(await readReconciliation(context, issueId));
+    const { issueId, prepare } = readInput.parse(payload);
+    const reconciliation = await readReconciliation(context, issueId);
+    const { comparison } = reconciliation.inspection;
+    if (prepare && (comparison.status === 'Awaiting first review' ||
+        !comparison.flags.jiraChanged && !comparison.flags.clauseChanged && !comparison.flags.sourceVersionChanged)) {
+      return { draft: null };
+    }
+    const evidence = await freshEvidence(reconciliation);
     const draft = await stored(evidence);
-    if (!draft) return { draft: null };
-    if (!matches(draft, evidence)) fail('conflict');
-    return { draft: present(draft, evidence) };
+    if (draft && matches(draft, evidence)) return { draft: present(draft, evidence) };
+    if (!prepare) {
+      if (draft) fail('conflict');
+      return { draft: null };
+    }
+    if (comparison.status === 'Awaiting first review') fail('conflict');
+    const proposed = generated.parse(await proposeRepair({
+      change: reconciliation.jira.edits,
+      clauses: comparison.clauses.map(({ id, text, previous, changed }) => ({ id, current: text, previous, changed })),
+      version: evidence.version,
+      partial: evidence.partial,
+      targets: evidence.targets.map(({ evidenceId, key, done, kind }) => ({
+        evidenceId, key, done, kind, excerpts: evidence.release.linked.find(item => item.key === key)?.excerpts,
+      })),
+    }));
+
+    // Recheck actor, source and selected targets after the model returns.
+    const current = await freshEvidence(await readReconciliation(context, issueId));
+    if (current.reference !== evidence.reference || current.anchorEvidenceId !== evidence.anchorEvidenceId) fail('conflict');
+    const plan = proposal.parse({
+      availableMinutes: null,
+      candidates: proposed.candidates.map(item => {
+        const target = current.targets.find(target => target.evidenceId === item.targetEvidenceId);
+        const seconds = item.operation === 'link-existing-work' ? 0 : target?.kind === 'anchor'
+          ? current.release.target.remainingSeconds : current.release.linked.find(link => link.key === target?.key)?.remainingSeconds;
+        return { ...item, minutes: seconds == null ? null : Math.ceil(seconds / 60) };
+      }),
+    });
+    validateProposal(plan, current);
+    const latest = await stored(current);
+    if (latest && matches(latest, current)) return { draft: present(latest, current) };
+    const saved = await write(current, latest, plan, Math.min(Date.now() + lifetimeMillis, Date.parse(current.review.expiresAt)));
+    return { draft: present(saved, current) };
   });
+}
+
+export async function prepareRepairExecution(context: unknown, issueId: string, token: string) {
+  const evidence = await freshEvidence(await readReconciliation(context, issueId));
+  const draft = await stored(evidence);
+  if (!draft || draft.token !== token || !matches(draft, evidence)) fail('conflict');
+  const evaluation = validateProposal(draft.data.proposal, evidence);
+  return { evidence, draft, evaluation };
 }
 
 export function saveRepairDraft(context: unknown, payload: unknown) {

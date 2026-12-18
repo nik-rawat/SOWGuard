@@ -16,6 +16,8 @@ import { originalIssue, originalPage, revisedIssue, revisedPage } from './fixtur
 const { jira, wiki, bridge, openRovo } = vi.hoisted(() => ({
   jira: vi.fn(), wiki: vi.fn(), bridge: vi.fn(), openRovo: vi.fn(),
 }));
+const proposeRepair = vi.hoisted(() => vi.fn());
+vi.mock('../src/plan-repair', () => ({ proposeRepair }));
 vi.mock('@forge/bridge', () => ({ makeInvoke: () => bridge, rovo: { open: openRovo } }));
 vi.mock('@forge/react', () => ({
   default: { render: () => undefined },
@@ -287,7 +289,7 @@ it('Rovo repair capacity reserves required effort and defers optional work with 
   });
   expect(evaluateRepairCapacity({ availableMinutes: 0, candidates: [
     { ...repairs[0]!, required: false, minutes: null }, repairs[1]!,
-  ] })).toEqual({ outcome: 'capacity-unverified' });
+  ] })).toMatchObject({ outcome: 'capacity-unverified' });
   expect(evaluateRepairCapacity({ availableMinutes: 360, candidates: [
     { ...repairs[0]!, dependsOn: ['qa'] }, repairs[1]!,
   ] })).toEqual({ outcome: 'invalid-dependencies' });
@@ -367,6 +369,86 @@ async function draftFixture() {
   const payload = { ...actionPayload, evidenceReference: result.evidenceReference, proposal: JSON.stringify(proposal) };
   return { fixture, payload, proposal };
 }
+
+it('prepares a validated proposal without a chat prompt and reuses it on reload', async () => {
+  const { proposal } = await draftFixture();
+  proposeRepair.mockReset().mockResolvedValueOnce({ candidates: proposal.candidates.map(({ minutes: _minutes, ...item }) => item) });
+  const reviewed = { ...issue, prepare: true };
+  const generated = await call('loadRepairDraft', reviewed);
+  expect(generated).toMatchObject({ status: 'ok', draft: {
+    proposal: { availableMinutes: null, candidates: [
+      expect.objectContaining({ minutes: 120 }), expect.objectContaining({ minutes: null }), expect.objectContaining({ minutes: null }),
+    ] },
+    evaluation: { outcome: 'capacity-unverified' },
+  } });
+  expect(await call('loadRepairDraft', reviewed)).toEqual(generated);
+  expect(proposeRepair).toHaveBeenCalledTimes(1);
+  expect(await call('loadRepairDraft', reviewed, 'other')).toMatchObject({ status: 'denied' });
+  expect(proposeRepair).toHaveBeenCalledTimes(1);
+});
+
+it('discards an automatic proposal if the source changes during model generation', async () => {
+  const { proposal } = await draftFixture();
+  proposeRepair.mockReset().mockImplementationOnce(async () => {
+    page = { ...revisedPage, version: { number: 3 } };
+    return { candidates: proposal.candidates.map(({ minutes: _minutes, ...item }) => item) };
+  });
+  expect(await call('loadRepairDraft', { ...issue, prepare: true })).toMatchObject({ status: 'conflict' });
+  expect(draftRow()).toBeUndefined();
+});
+
+it.each([
+  { lost: false, linkFails: false },
+  { lost: true, linkFails: false },
+  { lost: false, linkFails: true },
+])('reconciles QA issue creation without duplicate writes ($lost, $linkFails)', async ({ lost, linkFails }) => {
+  const { payload, proposal } = await draftFixture();
+  const qa = { ...proposal.candidates[1]!, dependsOn: [], minutes: null };
+  const plan = { availableMinutes: null, candidates: [qa] };
+  expect(await stage({ ...payload, proposal: JSON.stringify(plan) })).toMatchObject({ status: 'ok' });
+  const { draft } = await loadDraft() as { draft: { token: string } };
+  const approved = { ...issue, token: draft.token, confirmed: true };
+  const previous = jira.getMockImplementation()!;
+  let created = 0;
+  let linked = false;
+  jira.mockImplementation(async (path, options) => {
+    const route = path.value as string;
+    if (route.includes('/issuetype/project')) return Response.json([{ id: '10101', name: 'Task', subtask: false }]);
+    if (route.endsWith('/issueLinkType')) return Response.json({ issueLinkTypes: [{ id: '10102', name: 'Relates' }] });
+    if (route.includes('/DEL-20?fields=project')) return Response.json({ key: 'DEL-20', fields: { project: { id: '10000' } } });
+    if (route.includes('/search/jql?')) return Response.json({ isLast: true, issues: [{ id: '10003', key: 'DEL-20' }] });
+    if (route.endsWith('/issue') && options?.method === 'POST') {
+      created++;
+      if (lost) throw new Error('Response lost');
+      return Response.json({ id: '10003', key: 'DEL-20' }, { status: 201 });
+    }
+    if (route.endsWith('/issueLink') && options?.method === 'POST') {
+      linked = !linkFails;
+      return new Response(null, { status: linkFails ? 503 : 201 });
+    }
+    if (route.includes('status,description,issuelinks')) {
+      const createdIssue = route.includes('/10003?');
+      return Response.json({
+        id: createdIssue ? '10003' : '10001', key: createdIssue ? 'DEL-20' : 'DEL-18',
+        fields: { project: { id: '10000' }, status: { statusCategory: { key: 'new' } },
+          updated: '2026-12-16T00:00:00.000Z', description: null,
+          issuelinks: linked ? [{ type: { id: '10102' }, inwardIssue: { id: '10003' } }] : [] },
+      });
+    }
+    return previous(path, options);
+  });
+  expect(await call('executeRepairOperations', { ...approved, confirmed: false })).toMatchObject({ status: 'unavailable' });
+  expect(await call('executeRepairOperations', approved, 'other')).toMatchObject({ status: 'denied' });
+  expect(created).toBe(0);
+  const executed = await call('executeRepairOperations', approved);
+  expect(executed).toMatchObject({ status: 'ok', receipt: {
+    status: linkFails ? 'incomplete' : 'verified',
+    results: [{ id: qa.id, status: linkFails ? 'needs-verification' : 'verified', issueKey: 'DEL-20' }],
+  } });
+  expect(await call('executeRepairOperations', approved)).toEqual(executed);
+  expect(await call('readRepairReceipt', issue)).toEqual(executed);
+  expect(created).toBe(1);
+});
 
 it('stages only a private draft, revalidates reviewer edits, and rejects an older edit token', async () => {
   const { payload, proposal } = await draftFixture();
@@ -826,6 +908,65 @@ it('loads, edits and revalidates the private Rovo draft in the issue panel', asy
   await press('Recheck');
   expect(output()).toContain('Open Rovo review');
 });
+
+it('previews only capacity-selected operations from the revalidated draft without product writes', async () => {
+  const { fixture, payload, proposal } = await draftFixture();
+  const candidate = proposal.candidates[0]!;
+  const optional = {
+    ...repairs[3]!, operation: 'link-existing-work', clauseIds: ['D-04'],
+    targetEvidenceId: candidate.targetEvidenceId, wording: 'Optional dashboard linkage.',
+  };
+  expect(await stage({ ...payload, proposal: JSON.stringify({
+    ...proposal, candidates: [...proposal.candidates, optional],
+  }) })).toMatchObject({ status: 'ok' });
+  const preview = 'Operations in the capacity plan';
+  const previewButton = 'Preview planned operations';
+  const { draft } = await loadDraft() as { draft: { token: string } };
+  const input = { ...issue, token: draft.token };
+  expect(await call('previewRepairOperations', input, 'other')).toMatchObject({ status: 'denied' });
+  expect(await call('previewRepairOperations', { ...input, issueId: '10002' })).toMatchObject({ status: 'denied' });
+  await render();
+  await press('Load repair draft');
+  vi.mocked(api.transact).mockClear();
+  await press(previewButton);
+  expect(api.transact).not.toHaveBeenCalled();
+  expect(output()).toContain(preview);
+  expect(output()).toContain('Revise an acceptance criterion · DEL-19');
+  expect(output()).toContain('Create a QA follow-up · DEL-18');
+  expect(output()).toContain(candidate.wording);
+  expect(output()).toContain('Deferred: dashboard.');
+  expect(output()).not.toContain(optional.wording);
+
+  await changeField('TextArea', 'Verify the revised acceptance criterion.');
+  expect(output()).not.toContain(preview);
+  expect(control('Button', previewButton)).toBeUndefined();
+  await press('Revalidate and save draft');
+  expect(await call('previewRepairOperations', input)).toMatchObject({ status: 'conflict' });
+  if (control('Button', previewButton)) await press(previewButton);
+  expect(output()).toContain(preview);
+  expect(output()).toContain('Verify the revised acceptance criterion.');
+  expect(output()).not.toContain(candidate.wording);
+
+  await changeField('Textfield', '300');
+  await press('Revalidate and save draft');
+  expect(output()).toContain('Required work exceeds capacity by 60 minutes.');
+  expect(output()).not.toContain(preview);
+  expect(control('Button', previewButton)).toBeUndefined();
+  const shortfall = await loadDraft() as { draft: { token: string } };
+  expect(await call('previewRepairOperations', { ...issue, token: shortfall.draft.token }))
+    .toMatchObject({ status: 'conflict' });
+  await changeField('Textfield', '360');
+  await press('Revalidate and save draft');
+  if (control('Button', previewButton)) await press(previewButton);
+  expect(output()).toContain(preview);
+
+  fixture.linkedAccess = false;
+  const receipt = await call('executeRepairOperations', { ...issue, token: (shortfall.draft as { token: string }).token, confirmed: true });
+  expect(receipt).toMatchObject({ status: 'conflict' });
+  expect([...jira.mock.calls, ...wiki.mock.calls].every(([, options]) =>
+    !options?.method || options.method === 'GET')).toBe(true);
+});
+
 const internal = 'I verified the Jira wording and current source for this internal decision';
 async function confirmInPanel(acknowledgment = internal) {
   expect(button('Confirm decision').isDisabled).toBe(true);
@@ -953,7 +1094,7 @@ it('keeps instruction-like source text inert in the manual panel', async () => {
   await render();
   expect(output()).toContain(`Current · ${instruction}`);
   expect(output()).toContain('Review required');
-  expect(bridge.mock.calls.map(([key]) => key)).toEqual(['inspectIssue']);
+  expect(bridge.mock.calls.map(([key]) => key)).toEqual(['inspectIssue', 'readRepairReceipt', 'loadRepairDraft']);
   expect(await call('inspectIssue', issue, 'lead', true, '999')).toEqual({
     status: 'denied',
     message: expect.any(String),

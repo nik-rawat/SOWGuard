@@ -6,6 +6,8 @@ import { localTime } from './evidence';
 import { FailureMessage, invoke, transportFailure, useRetryWait } from './shared';
 
 type Draft = NonNullable<Extract<ReturnType<ResolverDefinitions['loadRepairDraft']>, { status: 'ok' }>['draft']>;
+type PlannedOperation = Extract<ReturnType<ResolverDefinitions['previewRepairOperations']>, { status: 'ok' }>['operations'][number];
+type ExecutionReceipt = NonNullable<Extract<ReturnType<ResolverDefinitions['readRepairReceipt']>, { status: 'ok' }>['receipt']>;
 type Candidate = RepairProposal['candidates'][number];
 const operations: Record<Candidate['operation'], string> = {
   'revise-criterion': 'Revise an acceptance criterion',
@@ -14,9 +16,28 @@ const operations: Record<Candidate['operation'], string> = {
 };
 const integer = (value: string) => /^\d+$/.test(value) ? Number(value) : NaN;
 
-export function RepairDraftPanel({ issueId, disabled }: { issueId: string; disabled: boolean }) {
+function PlannedRepairs({ items }: { items: PlannedOperation[] }) {
+  return (
+    <Stack space="space.100">
+      <Heading as="h4" size="small">Operations in the capacity plan</Heading>
+      {items.map(item => (
+        <Stack key={item.id} space="space.050">
+          <Text>{item.id} · {operations[item.operation]} · {item.issueKey}</Text>
+          <Text>{item.wording}</Text>
+          <Text>Clauses {item.clauseIds.join(', ')} · {item.minutes} min</Text>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
+export function RepairDraftPanel({ issueId, disabled, autoPrepare = false }: {
+  issueId: string; disabled: boolean; autoPrepare?: boolean;
+}) {
   const [draft, setDraft] = useState<Draft>();
   const [plan, setPlan] = useState<RepairProposal>();
+  const [preview, setPreview] = useState<PlannedOperation[]>();
+  const [receipt, setReceipt] = useState<ExecutionReceipt>();
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<AccessFailure>();
@@ -24,22 +45,88 @@ export function RepairDraftPanel({ issueId, disabled }: { issueId: string; disab
   const waiting = useRetryWait(failure);
 
   useEffect(() => {
+    if (!autoPrepare) return;
+    const controller = { active: true };
+    pending.current = true;
+    setBusy(true);
+    void (async () => {
+      const execution = await invoke('readRepairReceipt', { issueId });
+      if (!controller.active) return;
+      if (execution.status === 'ok' && execution.receipt) {
+        setReceipt(execution.receipt);
+        return;
+      }
+      if (execution.status !== 'ok') {
+        setFailure(execution);
+        return;
+      }
+      const result = await invoke('loadRepairDraft', { issueId, prepare: true });
+      if (!controller.active) return;
+      if (result.status !== 'ok') {
+        setFailure(result);
+        return;
+      }
+      setDraft(result.draft ?? undefined);
+      setPlan(result.draft?.proposal);
+      if (!result.draft || result.draft.evaluation.outcome === 'required-shortfall') return;
+      const operations = await invoke('previewRepairOperations', { issueId, token: result.draft.token });
+      if (!controller.active) return;
+      if (operations.status === 'ok') setPreview(operations.operations);
+      else setFailure(operations);
+    })().catch(() => {
+      if (controller.active) setFailure(transportFailure);
+    }).finally(() => {
+      if (!controller.active) return;
+      pending.current = false;
+      setBusy(false);
+    });
+    return () => {
+      controller.active = false;
+      pending.current = false;
+    };
+  }, [issueId, autoPrepare]);
+
+  useEffect(() => {
     if (!draft) return;
     const timer = setTimeout(() => {
       setDraft(undefined);
       setPlan(undefined);
+      setPreview(undefined);
       setNotice('The draft expired. Stage a fresh draft in Rovo.');
     }, Math.max(0, draft.expiresAt - Date.now()));
     return () => clearTimeout(timer);
   }, [draft]);
 
-  async function review(save?: { token: string; proposal: RepairProposal }) {
+  async function review(request?: 'preview' | 'apply' | { token: string; proposal: RepairProposal }) {
     if (pending.current || disabled || waiting) return;
+    if ((request === 'preview' || request === 'apply') && (!draft || draft.proposal !== plan)) return;
+    if (request === 'apply' && !preview) return;
     pending.current = true;
     setBusy(true);
     setFailure(undefined);
     setNotice('');
+    setPreview(undefined);
     try {
+      if (request === 'apply' && draft) {
+        const result = await invoke('executeRepairOperations', { issueId, token: draft.token, confirmed: true });
+        if (result.status === 'ok') {
+          setReceipt(result.receipt);
+          setDraft(undefined);
+          setPlan(undefined);
+        } else setFailure(result);
+        return;
+      }
+      if (request === 'preview' && draft) {
+        const result = await invoke('previewRepairOperations', { issueId, token: draft.token });
+        if (result.status === 'ok') setPreview(result.operations);
+        else {
+          setFailure(result);
+          setDraft(undefined);
+          setPlan(undefined);
+        }
+        return;
+      }
+      const save = typeof request === 'object' ? request : undefined;
       const result = save ? await invoke('saveRepairDraft', { issueId, ...save })
         : await invoke('loadRepairDraft', { issueId });
       if (result.status !== 'ok') {
@@ -76,18 +163,25 @@ export function RepairDraftPanel({ issueId, disabled }: { issueId: string; disab
     <Stack space="space.100">
       <Heading as="h3" size="small">Private repair draft</Heading>
       <Button isDisabled={inactive} onClick={() => review()}>Load repair draft</Button>
+      {busy && <Text>Checking scope and repair status…</Text>}
+      {receipt && <SectionMessage appearance={receipt.status === 'verified' ? 'success' : 'information'}>
+        <Text>{receipt.status === 'verified' ? 'Jira verified the planned operations.'
+          : 'Jira updates need verification. The same repair will not run twice.'}</Text>
+        {receipt.results.map(item => <Text key={item.id}>{item.id} · {item.status.replaceAll('-', ' ')}
+          {item.issueKey && ` · ${item.issueKey}`}</Text>)}
+      </SectionMessage>}
       {notice && <Text>{notice}</Text>}
       {failure && <FailureMessage failure={failure} waiting={waiting} />}
       {failure?.status === 'conflict' &&
         <Text>Load the latest draft. If it has expired or the evidence changed, stage a fresh draft in Rovo.</Text>}
-      {draft && plan && !disabled && (
+      {draft && plan && !disabled && !receipt && (
         <>
           <Text>Source v{draft.version} · Expires {localTime(new Date(draft.expiresAt).toISOString())}</Text>
           {draft.partial && <Text>Some directly linked issues could not be assessed.</Text>}
-          <Label labelFor="repair-capacity">Available minutes</Label>
+          <Label labelFor="repair-capacity">Available minutes (blank if unknown)</Label>
           <Textfield id="repair-capacity" type="number" isDisabled={inactive}
-            value={Number.isNaN(plan.availableMinutes) ? '' : String(plan.availableMinutes)}
-            onChange={event => setPlan(value => value && ({ ...value, availableMinutes: integer(event.target.value) }))} />
+            value={plan.availableMinutes === null || Number.isNaN(plan.availableMinutes) ? '' : String(plan.availableMinutes)}
+            onChange={event => setPlan(value => value && ({ ...value, availableMinutes: event.target.value === '' ? null : integer(event.target.value) }))} />
           {plan.candidates.map(item => {
             const field = `repair-${item.id}`;
             const targets = draft.targets.filter(target => item.operation === 'revise-criterion' ? !target.done : target.kind === 'linked')
@@ -146,10 +240,20 @@ export function RepairDraftPanel({ issueId, disabled }: { issueId: string; disab
           })}
           {edited ? <Text>Save to revalidate your changes against current evidence.</Text>
             : evaluation?.outcome === 'required-fits' ? (
-              <Text>{evaluation.requiredMinutes} required minutes · {evaluation.totalMinutes} planned minutes.
-                {evaluation.deferred.length > 0 && ` Deferred: ${evaluation.deferred.join(', ')}.`}</Text>
+              <>
+                <Text>{evaluation.requiredMinutes} required minutes · {evaluation.totalMinutes} planned minutes.
+                  {evaluation.deferred.length > 0 && ` Deferred: ${evaluation.deferred.join(', ')}.`}</Text>
+              </>
             ) : evaluation?.outcome === 'required-shortfall' ? <Text>Required work exceeds capacity by {evaluation.shortfallMinutes} minutes.</Text>
-              : <Text>Capacity unverified.</Text>}
+              : <Text>Capacity unverified. Confirmation applies only required work and its dependencies.</Text>}
+          {!edited && evaluation?.outcome !== 'required-shortfall' && (
+            preview ? <>
+              <PlannedRepairs items={preview} />
+              <Button appearance="primary" isDisabled={inactive} onClick={() => review('apply')}>
+                {evaluation?.outcome === 'capacity-unverified' ? 'Confirm required work with capacity unverified' : 'Confirm and apply Jira changes'}
+              </Button>
+            </> : <Button isDisabled={inactive} onClick={() => review('preview')}>Preview planned operations</Button>
+          )}
           <SectionMessage appearance="information">
             <Text>Saving records an internal SOWGuard draft for review.</Text>
           </SectionMessage>

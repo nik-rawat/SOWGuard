@@ -90,3 +90,5 @@ The runner appends short UTC records here. The linked phase files hold detailed 
 - 2026-12-14 18:53Z · 08/1e60167444 · HOLD · Unfinished sub-phase or review checkbox · Editable staging, hosted Rovo behavior and repair write recovery remain unverified. Local candidate assessment covers supplied estimates and dependencies only.
 - 2026-12-16 18:01Z · 08/3034778116 · START · sg_08_assistant · gpt-6.2-sol · medium
 - 2026-12-16 18:09Z · 08/3034778116 · HOLD · Unfinished sub-phase or review checkbox · Hosted Rovo behavior, storage and human-confirmed Jira operations with partial-write recovery remain unverified. Local capacity uses supplied estimates.
+- 2026-12-18 18:29Z · 08/8fa1b5d78b · START · sg_08_assistant · gpt-6.2-sol · medium
+- 2026-12-18 18:33Z · 08/8fa1b5d78b · HOLD · Unfinished sub-phase or review checkbox · Hosted Rovo, draft persistence and incomplete Jira write recovery remain open. Forge lint stopped during credential initialization.

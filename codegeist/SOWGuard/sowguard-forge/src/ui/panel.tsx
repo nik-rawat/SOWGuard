@@ -91,6 +91,9 @@ export function ReviewPanel({ issueId }: { issueId: string }) {
   }
 
   const first = inspection?.comparison.status === 'Awaiting first review';
+  const changed = inspection && inspection.comparison.status !== 'Awaiting first review'
+    && (inspection.comparison.flags.jiraChanged || inspection.comparison.flags.clauseChanged
+      || inspection.comparison.flags.sourceVersionChanged);
   const missing = inspection?.comparison.status !== 'Awaiting first review' && inspection?.comparison.flags.clauseMissing;
   const hasSelection = ids.length >= (missing ? inspection?.ids.length ?? 1 : 1);
 
@@ -201,7 +204,7 @@ export function ReviewPanel({ issueId }: { issueId: string }) {
             </Button>
           )}
           {assistantStatus === 'unavailable' && <Text>Rovo is unavailable. You can continue reviewing here.</Text>}
-          {!first && <RepairDraftPanel issueId={issueId} disabled={!!dialog} />}
+          {!first && <RepairDraftPanel issueId={issueId} disabled={!!dialog} autoPrepare={!!changed} />}
           <Stack space="space.100">
             <Heading as="h3" size="small">{first ? 'Select clauses for first approval' : 'Confirm clause selection for a new revision'}</Heading>
             <Text>Select one to three clauses{missing ? ', including replacements for missing selections' : ''}. {ids.length} selected.</Text>

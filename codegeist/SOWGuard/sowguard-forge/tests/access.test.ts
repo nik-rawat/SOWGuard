@@ -7,6 +7,7 @@ import { originalIssue, originalPage, revisedIssue, revisedPage } from './fixtur
 const { jira, wiki, get, set, execute } = vi.hoisted(() => ({
   jira: vi.fn(), wiki: vi.fn(), get: vi.fn(), set: vi.fn(), execute: vi.fn(),
 }));
+vi.mock('../src/plan-repair', () => ({ proposeRepair: vi.fn() }));
 vi.mock('@forge/api', async importOriginal => ({
   ...await importOriginal<typeof import('@forge/api')>(),
   getAppContext: vi.fn(() => ({})),

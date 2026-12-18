@@ -4,7 +4,13 @@
 
 ## Implementation status
 
-The Forge app has a Jira panel launch, a permission-checked evidence action and an advisory capacity action. Development 2.5.0 introduced those capabilities. Development 2.7.0 adds an interactive staging action and a panel for loading, editing and revalidating one private proposal per issue. The draft uses a 30-minute lifetime and a revision token. Anchors and selected Jira targets must still match current evidence. The Jira issue history is unchanged by this draft workflow. Confirming and applying Jira repairs remains a separate implementation phase. See [phase 08](phases/08-assistant.md) and the [hosted smoke checks](RECONCILIATION-TESTS.md#hosted-smoke-for-the-staged-draft-milestone).
+The Forge app has a Jira panel launch, a permission-checked evidence action and an advisory capacity action. Development 2.5.0 introduced those capabilities. Development 2.7.0 adds an interactive staging action and a panel for loading, editing and revalidating one private proposal per issue. The draft uses a 30-minute lifetime and a revision token. Anchors and selected Jira targets must still match current evidence. The Jira issue history is unchanged by this draft workflow. The current branch adds automatic proposal preparation, a confirmation step and Jira execution with read-back. The hosted build still needs an installation upgrade and a synthetic run. See [phase 08](phases/08-assistant.md) and the [hosted smoke checks](RECONCILIATION-TESTS.md#hosted-smoke-for-the-staged-draft-milestone).
+
+## Agentic workflow
+
+The reviewer opens the configured Jira issue to see a recommendation. When the scope differs from an approved baseline, Forge should gather current evidence, generate a bounded proposal, validate it, and put it in the panel automatically. Rovo chat remains available for questions. The reviewer decides whether to allow the plan and can edit it if the proposal needs correction. Confirmed execution, reconciliation and reporting belong to the app.
+
+The automatic preparation path runs within the reviewer’s Jira session and uses Forge LLM. If capacity or an incremental estimate is unavailable, show it as unverified and ask for a decision only where the uncertainty matters. This preserves the current reviewer’s access checks. Proactive preparation while the reviewer is away requires a separately authorized background identity or approved evidence handoff. The app must deduplicate by evidence revision, ignore its own write events and recheck reviewer access before surfacing a draft. Adding the LLM module and Jira write scope requires an installation upgrade. [Forge LLM module](https://developer.atlassian.com/platform/forge/manifest-reference/modules/llm/) · [Jira events](https://developer.atlassian.com/platform/forge/events-reference/jira/)
 
 ## Product scope
 
@@ -20,9 +26,9 @@ The hackathon workflow uses a single Jira project and anchor issue, a mapped Con
 
 ## Experience and demonstration
 
-1. Display the approved and current Confluence versions and the exact changed clause. The lead selects **Reconcile release with Rovo**. Use an issue locator in the launch prompt.
+1. Open the issue for review. The panel detects a changed approved scope and prepares the proposal automatically. The optional Rovo chat launcher receives an issue locator.
 2. Rovo extracts proposed obligations, follows supported Jira links and attaches verifiable source references. Render rows for **Covered**, **Conflicts**, **Needs work**, **Unverified** and **Outside inspected set** as applicable. Each row opens its evidence. A lead can correct a mapping or exclude an optional change.
-3. Preview the Jira operations and show a separate table for mandatory and optional effort. Show sources for estimates and capacity. Missing required data produces **Capacity unverified**. Show the mandatory shortfall when known. Offer a feasible subset of optional work and explain what was deferred.
+3. The panel previews the Jira operations and shows mandatory and optional effort. Show sources for estimates and capacity. Missing required data produces **Capacity unverified**. Show the mandatory shortfall when known. Offer a feasible subset of optional work and explain what was deferred. With unverified capacity the reviewer can explicitly approve the required work and its dependencies. A known shortfall blocks execution.
 4. The lead confirms the exact patch. Show **Applied**, **Already applied**, **Needs refresh**, **Pending recovery** or **Failed** for each operation. After rereading Jira, show planned work and completed verification separately.
 5. Demonstrate the same amendment with a lower capacity and a work item edited after preview. Then repeat with an unseen amendment and a misleading Jira match.
 
@@ -57,9 +63,9 @@ Rovo maps changed obligations to Jira evidence and proposes the operations. Forg
 
 ### Confirm, apply and verify
 
-- Support three operations initially. Append or replace a clearly identified criterion on an open issue, create a QA follow-up in the configured project, and link to existing work. Resolve work type and link type from Jira metadata. Preview the actual text and link direction. No status transitions, automatic approvals, estimate edits, contract publication or client messaging in this slice.
+- The initial implementation appends a clearly labeled criterion on an open issue, creates a QA follow-up in the configured project, and links to existing work. Resolve work type and link type from Jira metadata. Preview the actual text and link direction. No status transitions, automatic approvals, estimate edits, contract publication or client messaging in this slice.
 - Reauthorize and reread selected Jira work and source versions before writes. Reject stale or already consumed previews. Use durable operation IDs and a conditional execution record to stop simultaneous confirmations from applying a plan twice. Jira endpoints are separate calls. Journal each result, recheck remaining targets, and mark partial completion when a later step fails.
-- On a lost creation response reconcile through an operation marker and a verified Jira read before retrying. If the result is ambiguous, stop and display recovery details. For links, reread both directions before retrying. After writes, recompute the coverage view from current evidence and distinguish execution success from implementation and QA completion.
+- On a lost creation response, search Jira for the operation marker and reuse a uniquely identified QA issue. Jira search can lag. If the result remains ambiguous, stop and show the receipt for review. An ambiguous create is never repeated automatically. For links, reread both directions before retrying. After writes, recompute the coverage view from current evidence and distinguish execution success from implementation and QA completion.
 - Use the hosted Forge Rovo agent with documented actions. Do not depend on a direct Rovo invocation API or a conversational return value in the app. Staging provides the handoff to the panel. Forge restricts mutation actions in automation-triggered agents. Native assignment, reusable skills and Teamwork Graph can follow after the main path works on a fresh site. [Rovo agent](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-agent/) · [Forge actions](https://developer.atlassian.com/platform/forge/manifest-reference/modules/rovo-action/)
 
 ## Engineering handoff

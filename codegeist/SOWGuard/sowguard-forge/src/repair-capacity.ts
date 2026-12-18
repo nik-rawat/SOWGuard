@@ -8,7 +8,7 @@ export const repairCandidate = z.strictObject({
   dependsOn: z.array(candidateId).max(7),
 });
 export const repairPlan = z.strictObject({
-  availableMinutes: minutes, candidates: z.array(repairCandidate).min(1).max(8),
+  availableMinutes: minutes.nullable(), candidates: z.array(repairCandidate).min(1).max(8),
 });
 
 export function evaluateRepairCapacity(plan: z.infer<typeof repairPlan>) {
@@ -52,7 +52,12 @@ export function evaluateRepairCapacity(plan: z.infer<typeof repairPlan>) {
   }
 
   const requiredMinutes = effort(required);
-  if (requiredMinutes === undefined) return { outcome: 'capacity-unverified' } as const;
+  if (requiredMinutes === undefined || plan.availableMinutes === null) {
+    return {
+      outcome: 'capacity-unverified', included: [...required].sort(),
+      deferred: [...items.keys()].filter(id => !required.has(id)).sort(),
+    } as const;
+  }
   if (requiredMinutes > plan.availableMinutes) {
     return { outcome: 'required-shortfall', requiredMinutes,
       shortfallMinutes: requiredMinutes - plan.availableMinutes } as const;
