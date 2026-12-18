@@ -1,7 +1,20 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { parseJira, UnsupportedInput } from '../documents';
 import api, { route, type APIResponse } from '@forge/api';
 import { z } from 'zod';
 import type { AccessFailure } from '../contracts';
+
+const reviewerContext = new AsyncLocalStorage<string>();
+
+// This context is used only by product reads. Jira write clients never use it.
+export function withReviewerReads<T>(accountId: string, run: () => Promise<T>) {
+  return reviewerContext.run(accountId, run);
+}
+
+function reviewerClient() {
+  const reviewer = reviewerContext.getStore();
+  return reviewer ? api.asUser(reviewer) : api.asUser();
+}
 
 export const id = z.string().regex(/^[1-9]\d{0,19}$/);
 const messages = {
@@ -53,7 +66,7 @@ export async function permission(project: string, issue?: string) {
     : route`/rest/api/3/mypermissions?projectId=${project}&permissions=${name}`;
   const result = z.object({
     permissions: z.record(z.string(), z.object({ havePermission: z.boolean() })),
-  }).parse(await json(api.asUser().requestJira(path)));
+  }).parse(await json(reviewerClient().requestJira(path)));
   if (!result.permissions[name]) fail('unavailable');
   if (!result.permissions[name].havePermission) fail('denied');
 }
@@ -65,7 +78,7 @@ export async function getIssue(issueId: string) {
       project: z.object({ id }), summary: z.string(),
       description: z.object({ type: z.literal('doc'), content: z.array(z.unknown()) }).passthrough().nullable(),
     }),
-  }).parse(await json(api.asUser().requestJira(
+  }).parse(await json(reviewerClient().requestJira(
     route`/rest/api/3/issue/${issueId}?fields=project,summary,description`
   )));
   if (issue.id !== issueId) fail('denied');
@@ -107,7 +120,7 @@ function linkedText(summary: string | undefined, description: unknown) {
 export async function readLinkedRelease(issueId: string, projectId: string) {
   const root = z.object({
     id, fields: releaseFields.extend({ project: z.object({ id }), issuelinks: z.array(z.unknown()) }),
-  }).parse(await json(api.asUser().requestJira(
+  }).parse(await json(reviewerClient().requestJira(
     route`/rest/api/3/issue/${issueId}?fields=project,status,timeestimate,updated,issuelinks`
   )));
   if (root.id !== issueId || root.fields.project.id !== projectId) fail('denied');
@@ -132,7 +145,7 @@ export async function readLinkedRelease(issueId: string, projectId: string) {
         fields: releaseFields.extend({ project: z.object({ id }),
           summary: z.string().optional(), description: z.unknown(),
         }),
-      }).parse(await json(api.asUser().requestJira(
+      }).parse(await json(reviewerClient().requestJira(
         route`/rest/api/3/issue/${linkedId}?fields=project,status,timeestimate,updated,summary,description`
       )));
       if (linked.id !== linkedId || linked.fields.project.id !== projectId) fail('denied');
@@ -150,7 +163,7 @@ export async function readLinkedRelease(issueId: string, projectId: string) {
 
 export async function jiraOrigin() {
   const info = z.object({ baseUrl: z.url() }).parse(
-    await json(api.asUser().requestJira(route`/rest/api/3/serverInfo`))
+    await json(reviewerClient().requestJira(route`/rest/api/3/serverInfo`))
   );
   const url = new URL(info.baseUrl);
   if (url.protocol !== 'https:') fail('connection-required');
@@ -171,7 +184,7 @@ export async function readPage(pageId: string, expectedOrigin: string | undefine
   const path = version === undefined
     ? route`/wiki/api/v2/pages/${pageId}?body-format=storage`
     : route`/wiki/api/v2/pages/${pageId}?body-format=storage&version=${version}`;
-  const response = await json(api.asUser().requestConfluence(path));
+  const response = await json(reviewerClient().requestConfluence(path));
   if (expectedOrigin !== undefined) {
     const links = z.object({ _links: z.object({ base: z.url() }) }).safeParse(response);
     if (!links.success) fail('connection-required');

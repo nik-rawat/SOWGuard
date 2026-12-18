@@ -2,6 +2,7 @@ import { Button, Checkbox, Heading, Label, SectionMessage, Select, Stack, Text, 
 import { useEffect, useRef, useState } from 'react';
 import type { AccessFailure, ResolverDefinitions } from '../contracts';
 import type { RepairProposal } from '../repair-drafts';
+import { useRepairRecovery } from './use-repair-recovery';
 import { localTime } from './evidence';
 import { FailureMessage, invoke, transportFailure, useRetryWait } from './shared';
 
@@ -39,6 +40,7 @@ export function RepairDraftPanel({ issueId, disabled, autoPrepare = false }: {
   const [preview, setPreview] = useState<PlannedOperation[]>();
   const [receipt, setReceipt] = useState<ExecutionReceipt>();
   const [busy, setBusy] = useState(false);
+  useRepairRecovery(issueId, receipt, disabled || busy, setReceipt);
   const [notice, setNotice] = useState('');
   const [failure, setFailure] = useState<AccessFailure>();
   const pending = useRef(false);
@@ -97,7 +99,7 @@ export function RepairDraftPanel({ issueId, disabled, autoPrepare = false }: {
     return () => clearTimeout(timer);
   }, [draft]);
 
-  async function review(request?: 'preview' | 'apply' | { token: string; proposal: RepairProposal }) {
+  async function review(request?: 'preview' | 'apply' | 'recover' | { token: string; proposal: RepairProposal }) {
     if (pending.current || disabled || waiting) return;
     if ((request === 'preview' || request === 'apply') && (!draft || draft.proposal !== plan)) return;
     if (request === 'apply' && !preview) return;
@@ -107,6 +109,14 @@ export function RepairDraftPanel({ issueId, disabled, autoPrepare = false }: {
     setNotice('');
     setPreview(undefined);
     try {
+      if (request === 'recover' && receipt?.canRecoverQA) {
+        const result = await invoke('recoverRepairLink', { issueId, token: receipt.token, confirmed: true });
+        if (result.status === 'ok') {
+          setReceipt(result.receipt);
+          if (result.receipt.status === 'applying') setNotice('Jira verification is still pending. Check again shortly.');
+        } else setFailure(result);
+        return;
+      }
       if (request === 'apply' && draft) {
         const result = await invoke('executeRepairOperations', { issueId, token: draft.token, confirmed: true });
         if (result.status === 'ok') {
@@ -127,6 +137,19 @@ export function RepairDraftPanel({ issueId, disabled, autoPrepare = false }: {
         return;
       }
       const save = typeof request === 'object' ? request : undefined;
+      if (!request) {
+        const execution = await invoke('readRepairReceipt', { issueId });
+        if (execution.status !== 'ok') {
+          setFailure(execution);
+          return;
+        }
+        setReceipt(execution.receipt ?? undefined);
+        if (execution.receipt) {
+          setDraft(undefined);
+          setPlan(undefined);
+          return;
+        }
+      }
       const result = save ? await invoke('saveRepairDraft', { issueId, ...save })
         : await invoke('loadRepairDraft', { issueId });
       if (result.status !== 'ok') {
@@ -162,18 +185,22 @@ export function RepairDraftPanel({ issueId, disabled, autoPrepare = false }: {
   return (
     <Stack space="space.100">
       <Heading as="h3" size="small">Private repair draft</Heading>
-      <Button isDisabled={inactive} onClick={() => review()}>Load repair draft</Button>
+      <Button isDisabled={inactive} onClick={() => review()}>{receipt ? 'Refresh repair status' : 'Load repair draft'}</Button>
       {busy && <Text>Checking scope and repair status…</Text>}
       {receipt && <SectionMessage appearance={receipt.status === 'verified' ? 'success' : 'information'}>
         <Text>{receipt.status === 'verified' ? 'Jira verified the planned operations.'
-          : 'Jira updates need verification. The same repair will not run twice.'}</Text>
+          : 'Review the status of each Jira operation.'}</Text>
         {receipt.results.map(item => <Text key={item.id}>{item.id} · {item.status.replaceAll('-', ' ')}
           {item.issueKey && ` · ${item.issueKey}`}</Text>)}
+        {receipt.canRecoverQA && <Button isDisabled={inactive} onClick={() => review('recover')}>
+          Verify QA issue and complete its link
+        </Button>}
       </SectionMessage>}
       {notice && <Text>{notice}</Text>}
       {failure && <FailureMessage failure={failure} waiting={waiting} />}
-      {failure?.status === 'conflict' &&
-        <Text>Load the latest draft. If it has expired or the evidence changed, stage a fresh draft in Rovo.</Text>}
+      {failure?.status === 'conflict' && <Text>{receipt
+        ? 'Recovery needs the original review and matching Jira and Confluence evidence.'
+        : 'Load the latest draft. If it has expired or the evidence changed, stage a fresh draft in Rovo.'}</Text>}
       {draft && plan && !disabled && !receipt && (
         <>
           <Text>Source v{draft.version} · Expires {localTime(new Date(draft.expiresAt).toISOString())}</Text>

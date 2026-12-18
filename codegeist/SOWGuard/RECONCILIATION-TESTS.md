@@ -22,6 +22,10 @@ All hosted cases are pending. Use synthetic material, include the tested build a
 
 Open an approved synthetic issue after changing its Jira wording or approved source. The panel should load and validate a proposal with no chat prompt. Confirming should apply the previewed Jira operations and show their observed results. Repeat with unknown capacity, a forbidden caller, a stale draft, a lost creation response, and a failed QA link. Confirm that unknown capacity requires an explicit decision and defers optional operations. Check that repeated confirmation does not create a second issue. The Forge LLM module and Jira write scope require administrator consent for the upgraded installation before a hosted test.
 
+## Background preparation and recovery
+
+On an authorized development installation with background reviewer reads enabled, change the source or issue of an existing synthetic approval, then keep its panel closed through one scan cycle. Verify that opening the panel shows an already prepared draft. Confirm a harmless QA follow-up and verify its Jira key and link. Repeat the setup with a Jira link failure and confirm recovery uses the existing task and applies only the original approved link. If Jira search cannot identify an ambiguous creation uniquely, preserve the receipt and do not create a second task. Check that a revoked reviewer and an expired approval produce no new draft.
+
 ## Hosted smoke for the staged-draft milestone
 
 Open an approved synthetic issue from the existing Jira development project. In SOWGuard choose **Open Rovo review**. Ask the agent to load the issue evidence and verify the issue key and available clause versions. Then ask it to stage a private QA follow-up using one of the selected clauses, with an explicit estimate and capacity. Open the SOWGuard panel and load the draft. Change the proposed wording and available minutes, save, and reload the issue. Verify the newer values and the updated feasibility verdict. Check Jira history to confirm the draft did not modify the issue. Run the same request from a restricted account and record whether the agent and panel deny access.

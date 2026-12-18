@@ -3,7 +3,7 @@ import { Filter, FilterConditions as where, kvs } from '@forge/kvs';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { fail, guarded, id } from './adapters/products';
-import { readReconciliation } from './assistant';
+import { readReconciliation, reconciliationReference } from './assistant';
 import { prepareRepairExecution } from './repair-drafts';
 
 const executeInput = z.strictObject({ issueId: id, token: z.uuid(), confirmed: z.literal(true) });
@@ -13,14 +13,30 @@ const outcome = z.object({
   id: z.string(), status: z.enum(['verified', 'needs-verification', 'failed', 'skipped']),
   issueKey: z.string().optional(),
 });
+const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+const hash = z.string().regex(/^[0-9a-f]{64}$/);
+const qaRecovery = z.object({ operationId: z.string(), reference: hash, wordingHash: hash,
+  linkTypeId: id, createdId: id.optional() });
 const receiptSchema = z.object({
   token: z.uuid(), status: z.enum(['applying', 'verified', 'incomplete']),
   results: z.array(outcome),
+  recoveryAfter: z.iso.datetime().optional(),
+  approved: z.object({ caller: hash, operationIds: z.array(z.string()).max(8),
+    qa: qaRecovery.optional() }).optional(),
 });
 type Receipt = z.infer<typeof receiptSchema>;
 type Outcome = z.infer<typeof outcome>;
 type Prepared = Awaited<ReturnType<typeof prepareRepairExecution>>;
 type Candidate = Prepared['draft']['data']['proposal']['candidates'][number];
+type Reconciliation = Awaited<ReturnType<typeof readReconciliation>>;
+
+// UI resolvers have a 25-second Forge runtime limit. Allow the owner to exit before recovery.
+const recoveryDelay = 30_000;
+const recoveryDeadline = () => new Date(Date.now() + recoveryDelay).toISOString();
+const unlocked = new Date(0).toISOString();
+const callerBinding = ({ inputs }: Reconciliation) =>
+  digest(JSON.stringify([inputs.installContext, inputs.config.generation, inputs.config.reviewer]));
+const qaMarker = (token: string, operationId: string) => 'sowguard-' + digest(`${token}/${operationId}`).slice(0, 28);
 
 async function value(response: APIResponse) {
   if (!response.ok) throw new Error('Jira read failed');
@@ -39,7 +55,7 @@ async function findCreatedQA(project: string, marker: string) {
 }
 
 const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
-const document = (...content: unknown[]) => ({ type: 'doc', version: 1, content });
+const document = (...content: unknown[]) => ({ type: 'doc' as const, version: 1, content });
 const issueRecord = z.object({
   id, key: jiraKey,
   fields: z.object({
@@ -56,6 +72,27 @@ async function issueFor(issueId: string, projectId: string) {
   )));
   if (issue.id !== issueId || issue.fields.project.id !== projectId) throw new Error('Issue changed projects');
   return issue;
+}
+
+async function verifiedQA(issueId: string, project: string, reviewer: string, marker: string, wordingHash: string) {
+  const task = z.object({ id, key: jiraKey, fields: z.object({
+    project: z.object({ id }), creator: z.object({ accountId: z.string() }), labels: z.array(z.string()),
+    description: z.object({ type: z.literal('doc'), version: z.literal(1), content: z.tuple([
+      z.object({ type: z.literal('paragraph'), content: z.tuple([z.object({ type: z.literal('text'), text: z.string() })]) }),
+    ]) }),
+  }) }).parse(await value(await api.asUser().requestJira(
+    route`/rest/api/3/issue/${issueId}?fields=project,creator,labels,description`,
+  )));
+  if (task.id !== issueId || task.fields.project.id !== project || task.fields.creator.accountId !== reviewer ||
+      !task.fields.labels.includes(marker) ||
+      digest(task.fields.description.content[0].content[0].text) !== wordingHash) fail('conflict');
+  return task;
+}
+
+async function canLink(issueId: string) {
+  const result = z.object({ permissions: z.object({ LINK_ISSUES: z.object({ havePermission: z.boolean() }) }) })
+    .parse(await value(await api.asUser().requestJira(route`/rest/api/3/mypermissions?issueId=${issueId}&permissions=LINK_ISSUES`)));
+  if (!result.permissions.LINK_ISSUES.havePermission) fail('denied');
 }
 
 async function linkType() {
@@ -124,6 +161,12 @@ function saveReceipt(key: string, value: Receipt) {
   }, { ttl: { unit: 'DAYS', value: 30 } }).execute();
 }
 
+function pendingQA(value: Receipt) {
+  const qa = value.approved?.qa;
+  if (qa && value.status !== 'verified' && value.results.some(item =>
+    item.id === qa.operationId && item.status === 'needs-verification')) return qa;
+}
+
 async function visibleReceipt(project: string, value: Receipt) {
   const keys = [...new Set(value.results.flatMap(item => item.issueKey ? [item.issueKey] : []))];
   const visible = new Set((await Promise.all(keys.map(async key => {
@@ -136,7 +179,10 @@ async function visibleReceipt(project: string, value: Receipt) {
     }
     return undefined;
   }))).filter(key => key !== undefined));
-  return { ...value, results: value.results.map(item => item.issueKey && !visible.has(item.issueKey)
+  const canRecoverQA = !!pendingQA(value);
+  return { token: value.token, status: value.status, canRecoverQA,
+    ...(canRecoverQA && value.recoveryAfter ? { eligibleAt: value.recoveryAfter } : {}),
+    results: value.results.map(item => item.issueKey && !visible.has(item.issueKey)
     ? { id: item.id, status: item.status } : item) };
 }
 
@@ -147,10 +193,70 @@ async function globalIssueProject(key: string) {
 export function readRepairReceipt(context: unknown, payload: unknown) {
   return guarded(async () => {
     const { issueId } = issueInput.parse(payload);
-    const { inputs, review } = await readReconciliation(context, issueId);
+    const reconciliation = await readReconciliation(context, issueId);
+    const { inputs, review } = reconciliation;
     const project = inputs.config.projectId;
     const prior = review ? await receipt(storageKey(project, issueId, review.generation, review.revision)) : null;
+    if (prior?.approved && prior.approved.caller !== callerBinding(reconciliation)) fail('denied');
     return { receipt: prior ? await visibleReceipt(project, prior) : null };
+  });
+}
+
+export function recoverRepairLink(context: unknown, payload: unknown) {
+  return guarded(async () => {
+    const { issueId, token } = executeInput.parse(payload);
+    const current = await readReconciliation(context, issueId);
+    const { inputs, review, reference } = current;
+    if (!review || !reference) fail('conflict');
+    const project = inputs.config.projectId;
+    const key = storageKey(project, issueId, review.generation, review.revision);
+    const prior = await receipt(key);
+    if (!prior?.approved || prior.token !== token) fail('conflict');
+    if (prior.approved.caller !== callerBinding(current)) fail('denied');
+    const qa = pendingQA(prior);
+    if (!qa || prior.recoveryAfter === undefined || Date.parse(prior.recoveryAfter) > Date.now())
+      return { receipt: await visibleReceipt(project, prior) };
+    if (qa.reference !== reference) fail('conflict');
+
+    const marker = qaMarker(token, qa.operationId);
+    const createdId = qa.createdId ?? (await findCreatedQA(project, marker)).id;
+    const task = await verifiedQA(createdId, project, inputs.config.reviewer, marker, qa.wordingHash);
+    const anchor = await issueFor(issueId, project);
+    const alreadyLinked = isLinked(anchor, task.id, qa.linkTypeId);
+    if (!alreadyLinked) {
+      if (await linkType() !== qa.linkTypeId) fail('conflict');
+      await canLink(task.id);
+    }
+    const locked = { ...prior, recoveryAfter: recoveryDeadline() };
+    try {
+      await kvs.transact().check(project, { entityName: 'project-config',
+        conditions: new Filter<{ generation: string }>().and('generation', where.equalTo(inputs.config.generation)) })
+        .check(`${project}:${issueId}`, { entityName: 'issue-review', conditions: new Filter<{ generation: string; revision: number }>()
+          .and('generation', where.equalTo(review.generation)).and('revision', where.equalTo(review.revision)) })
+        .set(key, locked, { entityName, conditions: new Filter<Receipt>().and('token', where.equalTo(token))
+          .and('status', where.equalTo(prior.status)).and('recoveryAfter', where.equalTo(prior.recoveryAfter)) },
+        { ttl: { unit: 'DAYS', value: 30 } }).execute();
+    } catch {
+      fail('conflict');
+    }
+
+    let verified = alreadyLinked;
+    try {
+      if (!verified) {
+        await ensureLink(issueId, task.id, project, qa.linkTypeId);
+        verified = true;
+      }
+    } catch {
+      // Keep the original creation claim and allow another check of the same link.
+    }
+    const results = prior.approved.operationIds.map(operationId => operationId === qa.operationId
+      ? { id: operationId, status: verified ? 'verified' as const : 'needs-verification' as const, issueKey: task.key }
+      : prior.results.find(item => item.id === operationId) ?? { id: operationId, status: 'skipped' as const });
+    const final: Receipt = { ...locked, recoveryAfter: unlocked, results,
+      approved: { ...prior.approved, qa: { ...qa, createdId: task.id } },
+      status: results.every(item => item.status === 'verified') ? 'verified' : 'incomplete' };
+    await saveReceipt(key, final);
+    return { receipt: await visibleReceipt(project, final) };
   });
 }
 
@@ -165,12 +271,14 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
     const existing = await receipt(key);
     if (existing) {
       if (existing.token !== token) fail('conflict');
+      if (existing.approved && existing.approved.caller !== callerBinding(reconciliation)) fail('denied');
       return { receipt: await visibleReceipt(project, existing) };
     }
 
     const { evidence, draft, evaluation } = await prepareRepairExecution(context, issueId, token);
     if (evaluation.outcome !== 'required-fits' && evaluation.outcome !== 'capacity-unverified') fail('conflict');
-    if (review.generation !== evidence.review.generation || review.revision !== evidence.review.revision) fail('conflict');
+    if (review.generation !== evidence.review.generation || review.revision !== evidence.review.revision ||
+        reconciliation.reference !== evidence.reference) fail('conflict');
     const operations = order(draft.data.proposal.candidates, evaluation.included);
     const selectedType = operations.some(item => item.operation === 'create-qa-follow-up') ? await qaType(project) : undefined;
     const selectedLink = operations.some(item => item.operation !== 'revise-criterion') ? await linkType() : undefined;
@@ -187,7 +295,8 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
       targets.set(item.id, current);
     }
     await prepareRepairExecution(context, issueId, token);
-    const initial: Receipt = { token, status: 'applying', results: [] };
+    const approved: NonNullable<Receipt['approved']> = { caller: callerBinding(reconciliation), operationIds: operations.map(item => item.id) };
+    const initial: Receipt = { token, status: 'applying', results: [], recoveryAfter: recoveryDeadline(), approved };
     try {
       await kvs.transact().check(project, { entityName: 'project-config',
         conditions: new Filter<{ generation: string }>().and('generation', where.equalTo(evidence.config.generation)) })
@@ -204,6 +313,8 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
     }
 
     const results: Outcome[] = [];
+    const progress = (results: Outcome[]): Receipt => ({ ...initial, results });
+    let expectedAnchor = inputs.issue;
     let halt = false;
     for (const item of operations) {
       let issueKey: string | undefined;
@@ -214,18 +325,21 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
           continue;
         }
         if (Date.now() >= draft.data.expiresAt) throw new Error('Proposal expired');
-        await saveReceipt(key, { token, status: 'applying', results: [
+        approved.qa = item.operation === 'create-qa-follow-up'
+          ? { operationId: item.id, wordingHash: digest(item.wording), linkTypeId: selectedLink!,
+            reference: reconciliationReference({ ...inputs, issue: expectedAnchor }, reconciliation.inspection, review) } : undefined;
+        await saveReceipt(key, progress([
           ...results, { id: item.id, status: 'needs-verification' },
-        ] });
+        ]));
         if (item.operation === 'create-qa-follow-up') {
-          const marker = 'sowguard-' + createHash('sha256').update(token + '/' + item.id).digest('hex').slice(0, 28);
+          const marker = qaMarker(token, item.id);
           sent = true;
           const response = await api.asUser().requestJira(route`/rest/api/3/issue`, {
             method: 'POST', ...body({ fields: { project: { id: project }, issuetype: { id: selectedType },
               summary: `QA follow-up for ${evidence.issueKey}`, description: document(paragraph(item.wording)),
               labels: [marker] } }),
           }).catch(() => undefined);
-          if (response && response.status >= 400 && response.status < 500) {
+          if (response && response.status >= 400 && response.status < 500 && response.status !== 408) {
             sent = false;
             throw new Error('Jira rejected QA creation');
           }
@@ -233,12 +347,15 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
           const created = response?.ok
             ? createdIssue.parse(await value(response))
             : await findCreatedQA(project, marker);
-          issueKey = created.key;
-          await saveReceipt(key, { token, status: 'applying', results: [
+          // Retain a successful create's ID even if a subsequent read fails. A search hit needs separate proof.
+          if (response?.ok) approved.qa!.createdId = created.id;
+          const qa = await verifiedQA(created.id, project, inputs.config.reviewer, marker, approved.qa!.wordingHash);
+          issueKey = qa.key;
+          approved.qa!.createdId = qa.id;
+          await saveReceipt(key, progress([
             ...results, { id: item.id, status: 'needs-verification', issueKey },
-          ] });
-          issueKey = (await issueFor(created.id, project)).key;
-          await ensureLink(issueId, created.id, project, selectedLink!);
+          ]));
+          await ensureLink(issueId, qa.id, project, selectedLink!);
         } else {
           const target = targets.get(item.id)!;
           issueKey = target.key;
@@ -252,11 +369,12 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
               throw new Error('Target changed');
             const block = paragraph(`Acceptance criterion: ${item.wording}`);
             const description = latest.fields.description ?? document();
+            const updatedDescription = { ...description, content: [...description.content, block] };
             if (!description.content.some(node => JSON.stringify(node) === JSON.stringify(block))) {
               sent = true;
               try {
                 await api.asUser().requestJira(route`/rest/api/3/issue/${target.id}`, {
-                  method: 'PUT', ...body({ fields: { description: { ...description, content: [...description.content, block] } } }),
+                  method: 'PUT', ...body({ fields: { description: updatedDescription } }),
                 });
               } catch {
                 // Read back the exact criterion after a lost write response.
@@ -265,6 +383,13 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
             const verified = await issueFor(target.id, project);
             if (!verified.fields.description?.content.some(node => JSON.stringify(node) === JSON.stringify(block)))
               throw new Error('Criterion unverified');
+            if (target.id === issueId) {
+              const original = expectedAnchor.fields.description ?? document();
+              if (!original.content.some(node => JSON.stringify(node) === JSON.stringify(block))) {
+                expectedAnchor = { ...expectedAnchor, fields: { ...expectedAnchor.fields,
+                  description: { ...original, content: [...original.content, block] } } };
+              }
+            }
           }
         }
         results.push({ id: item.id, status: 'verified', issueKey });
@@ -272,9 +397,9 @@ export function executeRepairOperations(context: unknown, payload: unknown) {
         results.push({ id: item.id, status: sent ? 'needs-verification' : 'failed', issueKey });
         halt = true;
       }
-      await saveReceipt(key, { token, status: 'applying', results });
+      if (!halt && results.length < operations.length) await saveReceipt(key, progress(results));
     }
-    const final: Receipt = { token, status: halt ? 'incomplete' : 'verified', results };
+    const final: Receipt = { ...initial, recoveryAfter: unlocked, status: halt ? 'incomplete' : 'verified', results };
     await saveReceipt(key, final);
     return { receipt: await visibleReceipt(project, final) };
   });

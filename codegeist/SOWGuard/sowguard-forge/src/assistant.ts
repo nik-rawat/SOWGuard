@@ -88,13 +88,19 @@ export async function readReconciliation(context: unknown, issueId: string) {
   const jira = jiraEdits(comparison);
   const reference = !review || comparison.status === 'Awaiting first review' ||
       comparison.flags.priorUnavailable || comparison.flags.clauseMissing || jira.evidenceOmitted ? undefined
-    : digest([inputs.installContext, inputs.config.reviewer,
-      inputs.config.generation, inspection.issueId, review.generation, inspection.revision,
-      inputDigest(snapshot(inputs.issue, inputs.page, inspection.ids))]);
+    : reconciliationReference(inputs, inspection, review);
   return { inputs, inspection, review, reference, jira };
 }
 
 const digest = (fields: unknown[]) => createHash('sha256').update(JSON.stringify(fields)).digest('hex');
+
+export function reconciliationReference(inputs: Awaited<ReturnType<typeof authorizedInputs>>,
+    inspection: Awaited<ReturnType<typeof inspectWithReview>>['inspection'],
+    review: NonNullable<Awaited<ReturnType<typeof inspectWithReview>>['review']>) {
+  return digest([inputs.installContext, inputs.config.reviewer, inputs.config.generation,
+    inspection.issueId, review.generation, inspection.revision,
+    inputDigest(snapshot(inputs.issue, inputs.page, inspection.ids))]);
+}
 
 export function targetEvidence(reference: string | undefined, release: LinkedRelease, issueKey: string) {
   if (!reference) return [];

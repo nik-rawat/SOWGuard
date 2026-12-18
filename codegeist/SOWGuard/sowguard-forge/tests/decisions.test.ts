@@ -398,40 +398,76 @@ it('discards an automatic proposal if the source changes during model generation
 });
 
 it.each([
-  { lost: false, linkFails: false },
-  { lost: true, linkFails: false },
-  { lost: false, linkFails: true },
-])('reconciles QA issue creation without duplicate writes ($lost, $linkFails)', async ({ lost, linkFails }) => {
-  const { payload, proposal } = await draftFixture();
-  const qa = { ...proposal.candidates[1]!, dependsOn: [], minutes: null };
-  const plan = { availableMinutes: null, candidates: [qa] };
+  { lost: false, linkFails: false, delayed: false, interrupted: false },
+  { lost: true, linkFails: false, delayed: false, interrupted: false },
+  { lost: false, linkFails: true, delayed: false, interrupted: false },
+  { lost: true, linkFails: true, delayed: true, interrupted: false },
+  { lost: false, linkFails: false, delayed: false, interrupted: true },
+  { lost: false, linkFails: true, delayed: false, interrupted: false, editAnchor: true },
+])('reconciles QA creation ($lost, $linkFails, $delayed, $interrupted, $editAnchor)', async ({ lost, linkFails, delayed, interrupted, editAnchor }) => {
+  const { payload, proposal, fixture } = await draftFixture();
+  connectAction();
+  const evidence = await getScopeEvidence(actionPayload, actionContext) as { jira: { evidenceId: string } };
+  const criterion = { ...proposal.candidates[0]!, targetEvidenceId: evidence.jira.evidenceId };
+  const qa = { ...proposal.candidates[1]!, dependsOn: editAnchor ? [criterion.id] : [], minutes: null };
+  const later = { ...proposal.candidates[2]!, required: true, dependsOn: [qa.id] };
+  const candidates = [ ...(editAnchor ? [criterion] : []), qa, ...(delayed ? [later] : []) ];
+  const plan = { availableMinutes: null, candidates };
   expect(await stage({ ...payload, proposal: JSON.stringify(plan) })).toMatchObject({ status: 'ok' });
   const { draft } = await loadDraft() as { draft: { token: string } };
   const approved = { ...issue, token: draft.token, confirmed: true };
   const previous = jira.getMockImplementation()!;
   let created = 0;
   let linked = false;
+  let linkWrites = 0;
+  let searchCount = delayed ? 0 : 1;
+  let linkAvailable = !linkFails;
+  let linkPermission = true;
+  let qaReadable = true;
+  let wordingMatches = true;
+  let criterionWrites = 0;
+  let qaFields: { labels: string[]; description: typeof revisedIssue.fields.description };
+  const createdResult = { id: '10003', key: 'DEL-20' };
   jira.mockImplementation(async (path, options) => {
     const route = path.value as string;
     if (route.includes('/issuetype/project')) return Response.json([{ id: '10101', name: 'Task', subtask: false }]);
     if (route.endsWith('/issueLinkType')) return Response.json({ issueLinkTypes: [{ id: '10102', name: 'Relates' }] });
     if (route.includes('/DEL-20?fields=project')) return Response.json({ key: 'DEL-20', fields: { project: { id: '10000' } } });
-    if (route.includes('/search/jql?')) return Response.json({ isLast: true, issues: [{ id: '10003', key: 'DEL-20' }] });
+    if (route.includes('/search/jql?')) {
+      expect(decodeURIComponent(route)).toContain(`project = 10000 AND labels = "${qaFields.labels[0]}"&maxResults=2`);
+      const matches = [createdResult, { id: '10004', key: 'DEL-21' }];
+      return Response.json({ isLast: true, issues: matches.slice(0, searchCount) });
+    }
+    if (route.includes('/10003?fields=project,creator,labels,description')) {
+      return qaReadable ? Response.json({ ...createdResult, fields: { project: { id: '10000' }, creator: { accountId: 'lead' }, ...qaFields,
+        description: wordingMatches ? qaFields.description : originalIssue.fields.description } }) : new Response(null, { status: 403 });
+    }
+    if (route.endsWith('permissions=LINK_ISSUES'))
+      return Response.json({ permissions: { LINK_ISSUES: { havePermission: linkPermission } } });
     if (route.endsWith('/issue') && options?.method === 'POST') {
       created++;
+      qaFields = JSON.parse(options.body).fields;
+      if (interrupted) vi.mocked(api.transact).mockRejectedValue(new Error('Storage unavailable after Jira create'));
       if (lost) throw new Error('Response lost');
-      return Response.json({ id: '10003', key: 'DEL-20' }, { status: 201 });
+      return Response.json(createdResult, { status: 201 });
     }
     if (route.endsWith('/issueLink') && options?.method === 'POST') {
-      linked = !linkFails;
-      return new Response(null, { status: linkFails ? 503 : 201 });
+      linkWrites++;
+      expect(JSON.parse(options.body)).toEqual({ type: { id: '10102' }, inwardIssue: { id: '10001' }, outwardIssue: { id: '10003' } });
+      linked = linkAvailable;
+      return new Response(null, { status: linkAvailable ? 201 : 503 });
+    }
+    if (route.endsWith('/issue/10001') && options?.method === 'PUT') {
+      criterionWrites++;
+      current = { ...current, fields: { ...current.fields, description: JSON.parse(options.body).fields.description } };
+      return new Response(null, { status: 204 });
     }
     if (route.includes('status,description,issuelinks')) {
       const createdIssue = route.includes('/10003?');
       return Response.json({
         id: createdIssue ? '10003' : '10001', key: createdIssue ? 'DEL-20' : 'DEL-18',
         fields: { project: { id: '10000' }, status: { statusCategory: { key: 'new' } },
-          updated: '2026-12-16T00:00:00.000Z', description: null,
+          updated: '2026-12-16T00:00:00.000Z', description: createdIssue ? null : current.fields.description,
           issuelinks: linked ? [{ type: { id: '10102' }, inwardIssue: { id: '10003' } }] : [] },
       });
     }
@@ -441,13 +477,69 @@ it.each([
   expect(await call('executeRepairOperations', approved, 'other')).toMatchObject({ status: 'denied' });
   expect(created).toBe(0);
   const executed = await call('executeRepairOperations', approved);
-  expect(executed).toMatchObject({ status: 'ok', receipt: {
-    status: linkFails ? 'incomplete' : 'verified',
-    results: [{ id: qa.id, status: linkFails ? 'needs-verification' : 'verified', issueKey: 'DEL-20' }],
-  } });
-  expect(await call('executeRepairOperations', approved)).toEqual(executed);
-  expect(await call('readRepairReceipt', issue)).toEqual(executed);
+  if (interrupted) {
+    expect(executed).toMatchObject({ status: 'unavailable' });
+    vi.mocked(api.transact).mockImplementation(transact);
+    expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'ok', receipt: { status: 'applying' } });
+    expect(linkWrites).toBe(0);
+    vi.setSystemTime(Date.now() + 30_000);
+  } else {
+    expect(executed).toMatchObject({ status: 'ok', receipt: {
+      status: linkFails ? 'incomplete' : 'verified',
+      canRecoverQA: linkFails,
+      results: [ ...(editAnchor ? [{ id: criterion.id, status: 'verified' }] : []),
+        { id: qa.id, status: linkFails ? 'needs-verification' : 'verified', ...(delayed ? {} : { issueKey: 'DEL-20' }) },
+        ...(delayed ? [{ id: later.id, status: 'skipped' }] : []) ],
+    } });
+    expect(await call('executeRepairOperations', approved)).toEqual(executed);
+    expect(await call('readRepairReceipt', issue)).toEqual(executed);
+  }
+  if (linkFails || interrupted) {
+    const beforeRecovery = linkWrites;
+    expect(await call('recoverRepairLink', approved, 'other')).toMatchObject({ status: 'denied' });
+    expect(await call('recoverRepairLink', { ...approved, issueId: '10002' })).toMatchObject({ status: 'denied' });
+    expect(await call('recoverRepairLink', { ...approved, confirmed: false })).toMatchObject({ status: 'unavailable' });
+    fixture.historyAccess = false;
+    expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'conflict' });
+    fixture.historyAccess = true;
+    page = { ...revisedPage, version: { number: 3 } };
+    expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'conflict' });
+    page = revisedPage;
+    const expected = current;
+    current = { ...current, fields: { ...current.fields, summary: 'Unrelated Jira change' } };
+    expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'conflict' });
+    current = expected;
+    if (delayed) {
+      for (const matches of [0, 2]) {
+        searchCount = matches;
+        expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'unavailable' });
+      }
+      searchCount = 1;
+    }
+    qaReadable = false;
+    expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'unavailable' });
+    qaReadable = true;
+    wordingMatches = false;
+    expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'conflict' });
+    wordingMatches = true;
+    linkPermission = false;
+    expect(await call('recoverRepairLink', approved)).toMatchObject({ status: 'denied' });
+    expect(linkWrites).toBe(beforeRecovery);
+    linkPermission = true;
+    linkAvailable = true;
+    // The timed-out invocation might have linked the task before losing its receipt.
+    if (interrupted) linked = true;
+    const repeated = await Promise.all([call('recoverRepairLink', approved), call('recoverRepairLink', approved)]);
+    const recovered = await call('readRepairReceipt', issue);
+    expect(recovered).toMatchObject({ status: 'ok', receipt: { status: delayed ? 'incomplete' : 'verified', canRecoverQA: false,
+      results: [ ...(editAnchor ? [{ id: criterion.id, status: 'verified' }] : []),
+        { id: qa.id, status: 'verified', issueKey: 'DEL-20' }, ...(delayed ? [{ id: later.id, status: 'skipped' }] : []) ] } });
+    expect(repeated).toContainEqual(recovered);
+    expect(await call('recoverRepairLink', approved)).toEqual(recovered);
+    expect(linkWrites).toBe(beforeRecovery + (interrupted ? 0 : 1));
+  }
   expect(created).toBe(1);
+  expect(criterionWrites).toBe(editAnchor ? 1 : 0);
 });
 
 it('stages only a private draft, revalidates reviewer edits, and rejects an older edit token', async () => {
